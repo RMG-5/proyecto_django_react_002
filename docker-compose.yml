@@ -1,0 +1,94 @@
+services:
+  db: 
+    image: postgres:18
+    container_name: control_herramienta_db 
+    restart: always     
+    env_file:
+      - ./backend/.env
+    ports:
+      - "${DB_PORT:-5433}:5432"       
+    volumes:
+      - postgres_data:/var/lib/postgresql/18/docker 
+    healthcheck: 
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s 
+      timeout: 5s 
+      retries: 5 
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: control_herramienta_redis
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend: 
+    build: ./backend 
+    container_name: control_herramienta_backend 
+    command: python manage.py runserver 0.0.0.0:8000  
+    env_file:
+      - ./backend/.env
+    ports:
+      - "${BACKEND_PORT:-8000}:8000" 
+    volumes:
+      - ./backend:/app       
+    depends_on:
+      db: 
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend_pc:
+    build: ./frontend_pc
+    container_name: control_herramienta_frontend_pc
+    command: npm run dev -- --host 0.0.0.0
+    stdin_open: true
+    tty: true
+    env_file:
+      - ./frontend_pc/.env
+    ports:
+      - "${FRONTEND_PC_PORT:-5173}:5173"     
+    volumes:
+      - ./frontend_pc:/app 
+      - /app/node_modules 
+    depends_on:
+      backend:
+        condition: service_started 
+
+  frontend_movil:
+    build: ./frontend_movil
+    container_name: control_herramienta_frontend_movil
+    command: npm run dev -- --host 0.0.0.0
+    stdin_open: true
+    tty: true
+    env_file:
+      - ./frontend_movil/.env
+    ports:
+      - "${FRONTEND_MOVIL_PORT:-5174}:5174"     
+    volumes:
+      - ./frontend_movil:/app 
+      - /app/node_modules 
+    depends_on:
+      backend:
+        condition: service_started 
+
+  # Contenedor de uso exclusivo durante el desarrollo (desactivar antes de pasar a producción).
+  pgadmin: 
+    image: dpage/pgadmin4:latest 
+    container_name: control_herramienta_pgadmin 
+    environment: 
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-root}
+      PYTHONWARNINGS: "ignore"      
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"     
+    depends_on:
+      db: 
+        condition: service_healthy 
+
+volumes: 
+  postgres_data:
