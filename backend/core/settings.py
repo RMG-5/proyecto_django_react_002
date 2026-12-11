@@ -70,7 +70,7 @@ TEMPLATES = [
 # Punto de entrada WSGI para servidores de producción (ej. Gunicorn)
 WSGI_APPLICATION = 'core.wsgi.application'
 
-# Conexión a base de datos mediante URL en .env (usa SQLite local como respaldo si no se define DATABASE_URL)
+# Conexión a base de datos mediante URL en .env
 DATABASES = {
     'default': env.db('DATABASE_URL')
 }
@@ -100,7 +100,7 @@ TIME_ZONE = 'America/Mexico_City'
 USE_I18N = True
 USE_TZ = True  # Guarda todas las fechas en UTC en la BD y las convierte a hora local al mostrarlas
 
-# Rutas y almacenamiento de archivos estáticos (CSS/JS del Admin y mapa_admin.js)
+# Rutas y almacenamiento de archivos estáticos
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
@@ -137,7 +137,6 @@ STORAGES = {
 }
 
 # Permite enviar la cabecera Referer en peticiones de mismo origen o degradación HTTPS -> HTTP
-# (Necesario para que los servidores de mapas OpenStreetMap no bloqueen la carga de tiles por falta de Referer)
 SECURE_REFERRER_POLICY = "no-referrer-when-downgrade"
 
 # 
