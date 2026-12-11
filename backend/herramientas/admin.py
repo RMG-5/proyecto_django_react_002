@@ -7,16 +7,35 @@ from .models import (
 )
 
 
-class AuditadoAdmin(admin.ModelAdmin):
-    """Clase base para guardar automáticamente quién crea o modifica desde el Admin."""
-    readonly_fields = ('creado_por', 'modificado_por', 'fecha_creacion', 'fecha_actualizacion')
+# ==========================================
+# 0. Para que el modelo Usuario se muestre en el grupo ""Autenticación y Autorización"
+# ==========================================
+original_get_app_list = admin.AdminSite.get_app_list
 
-    def save_model(self, request, obj, form, change):
-        if not change:
-            obj.creado_por = request.user
-        obj.modificado_por = request.user
-        super().save_model(request, obj, form, change)
+def custom_get_app_list(self, request, app_label=None):
+    app_list = original_get_app_list(self, request, app_label)
+    
+    user_model_dict = None
+    for app in app_list:
+        if app['app_label'] == 'herramientas':
+            for model in list(app['models']):
+                if model['object_name'] == 'Usuario':
+                    user_model_dict = model
+                    app['models'].remove(model)
 
+    if user_model_dict:
+        for app in app_list:
+            if app['app_label'] == 'auth':
+                app['models'].insert(0, user_model_dict)
+                
+    return app_list
+
+admin.AdminSite.get_app_list = custom_get_app_list
+
+
+# ==========================================
+# 1. USUARIOS Y ROLES
+# ==========================================
 
 @admin.register(Usuario)
 class CustomUserAdmin(UserAdmin):
@@ -36,6 +55,25 @@ class CustomUserAdmin(UserAdmin):
             'fields': ('first_name', 'last_name', 'email', 'rol', 'numero_empleado', 'telefono', 'is_active'),
         }),
     )
+
+
+# ==========================================
+# 2. CATÁLOGO DE INSUMOS Y KITS
+# ==========================================
+
+
+class AuditadoAdmin(admin.ModelAdmin):
+    """Clase base para guardar automáticamente quién crea o modifica desde el Admin."""
+    readonly_fields = ('creado_por', 'modificado_por', 'fecha_creacion', 'fecha_actualizacion')
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.creado_por = request.user
+        obj.modificado_por = request.user
+        super().save_model(request, obj, form, change)
+
+
+
 
 
 class DetalleKitInline(admin.TabularInline):
