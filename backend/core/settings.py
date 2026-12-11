@@ -32,8 +32,11 @@ INSTALLED_APPS = [
     'ninja_extra',
     'ninja_jwt',                  # Autenticación JWT para Django Ninja
     'ninja_jwt.token_blacklist',  # Permite invalidar refresh tokens al hacer logout
-    # 'herramientas',               # Aplicación principal del negocio
+    'herramientas',               # Aplicación principal del negocio
 ]
+
+# 
+AUTH_USER_MODEL = 'herramientas.Usuario'
 
 # Cadena de middlewares ejecutados en cada petición HTTP (el orden es estricto)
 MIDDLEWARE = [

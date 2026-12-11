@@ -1,0 +1,113 @@
+from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from .models import (
+    Usuario, Insumo, Kit, DetalleKit, ItemUnico, StockConsumible,
+    OrdenMovimiento, DetalleOrdenMovimiento, ResguardoActual,
+    AdeudoTrabajador, HistorialMovimientoLog
+)
+
+
+class AuditadoAdmin(admin.ModelAdmin):
+    """Clase base para guardar automáticamente quién crea o modifica desde el Admin."""
+    readonly_fields = ('creado_por', 'modificado_por', 'fecha_creacion', 'fecha_actualizacion')
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.creado_por = request.user
+        obj.modificado_por = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(Usuario)
+class CustomUserAdmin(UserAdmin):
+    model = Usuario
+    list_display = ('username', 'numero_empleado', 'first_name', 'last_name', 'rol', 'is_active', 'is_staff')
+    list_filter = ('rol', 'is_active', 'is_staff')
+    search_fields = ('username', 'first_name', 'last_name', 'numero_empleado', 'email')
+
+    fieldsets = UserAdmin.fieldsets + (
+        ('Datos Laborales y Rol', {
+            'fields': ('rol', 'numero_empleado', 'telefono'),
+        }),
+    )
+
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ('Datos Laborales y Rol', {
+            'fields': ('first_name', 'last_name', 'email', 'rol', 'numero_empleado', 'telefono', 'is_active'),
+        }),
+    )
+
+
+class DetalleKitInline(admin.TabularInline):
+    model = DetalleKit
+    extra = 1
+
+
+@admin.register(Kit)
+class KitAdmin(AuditadoAdmin):
+    list_display = ('nombre', 'activo', 'fecha_creacion')
+    inlines = [DetalleKitInline]
+
+
+@admin.register(Insumo)
+class InsumoAdmin(AuditadoAdmin):
+    list_display = ('nombre', 'categoria', 'tipo_control', 'precio_referencia', 'stock_minimo', 'activo')
+    list_filter = ('categoria', 'tipo_control', 'activo')
+    search_fields = ('nombre',)
+
+
+@admin.register(ItemUnico)
+class ItemUnicoAdmin(AuditadoAdmin):
+    list_display = ('numero_serie', 'insumo', 'estado_fisico', 'estatus_ubicacion', 'fecha_compra')
+    list_filter = ('estatus_ubicacion', 'estado_fisico', 'insumo')
+    search_fields = ('numero_serie', 'insumo__nombre')
+
+
+@admin.register(StockConsumible)
+class StockConsumibleAdmin(AuditadoAdmin):
+    list_display = ('insumo', 'cantidad_disponible', 'precio_ultima_compra', 'fecha_ultima_compra')
+    search_fields = ('insumo__nombre',)
+
+
+class DetalleOrdenInline(admin.TabularInline):
+    model = DetalleOrdenMovimiento
+    extra = 1
+
+
+@admin.register(OrdenMovimiento)
+class OrdenMovimientoAdmin(AuditadoAdmin):
+    list_display = ('folio', 'tipo_movimiento', 'estatus', 'trabajador_origen', 'trabajador_destino', 'fecha_creacion')
+    list_filter = ('tipo_movimiento', 'estatus')
+    search_fields = ('folio', 'trabajador_origen__username', 'trabajador_destino__username')
+    inlines = [DetalleOrdenInline]
+
+
+@admin.register(ResguardoActual)
+class ResguardoActualAdmin(AuditadoAdmin):
+    list_display = ('trabajador', 'insumo', 'item_unico', 'cantidad', 'activo', 'fecha_entrega')
+    list_filter = ('activo', 'insumo')
+    search_fields = ('trabajador__username', 'insumo__nombre', 'item_unico__numero_serie')
+
+
+@admin.register(AdeudoTrabajador)
+class AdeudoTrabajadorAdmin(AuditadoAdmin):
+    list_display = ('trabajador', 'insumo', 'costo_herramienta', 'estatus_pago', 'fecha_incidente')
+    list_filter = ('estatus_pago',)
+    search_fields = ('trabajador__username', 'insumo__nombre')
+
+
+@admin.register(HistorialMovimientoLog)
+class HistorialMovimientoLogAdmin(admin.ModelAdmin):
+    """Bitácora inmutable: solo lectura en el panel de administración."""
+    list_display = ('fecha_hora', 'tipo_accion', 'insumo', 'cantidad', 'almacenista', 'usuario_origen', 'usuario_destino')
+    list_filter = ('tipo_accion', 'fecha_hora')
+    search_fields = ('insumo__nombre', 'detalle', 'tokens_utilizados')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
