@@ -69,7 +69,7 @@ export function AdeudosList() {
     setAdeudoSeleccionado(record);
     formSaldar.resetFields();
     formSaldar.setFieldsValue({
-      observaciones: "Liquidado en caja / descuento vía nómina",
+      observaciones: "Liquidado en caja / Descuento vía nómina / No pagado (condonado)",
     });
     setModalSaldarOpen(true);
   };
@@ -163,7 +163,7 @@ export function AdeudosList() {
           dataSource={datosFiltrados}
           loading={cargando}
           rowKey="id"
-          pagination={{ pageSize: 12, showSizeChanger: true }}
+          pagination={{ pageSize: 10, showSizeChanger: true }}
         >
           <Table.Column
             dataIndex="id"
@@ -192,7 +192,8 @@ export function AdeudosList() {
           <Table.Column
             dataIndex="fecha_incidente"
             title="Fecha del Incidente"
-            width={170}
+            align="center"
+            width={180}
             render={(fecha) =>
               new Date(fecha).toLocaleDateString("es-MX", {
                 year: "numeric",
@@ -204,8 +205,8 @@ export function AdeudosList() {
           <Table.Column
             dataIndex="costo_herramienta"
             title="Monto a Cubrir"
-            align="right"
-            width={150}
+            align="center"
+            width={180}
             render={(val) => (
               <strong>
                 $
@@ -220,7 +221,7 @@ export function AdeudosList() {
             dataIndex="estatus_pago"
             title="Estatus"
             align="center"
-            width={160}
+            width={200}
             render={(estatus) =>
               estatus === "PENDIENTE" ? (
                 <Tag color="error" icon={<WarningOutlined />}>
@@ -236,7 +237,7 @@ export function AdeudosList() {
           <Table.Column
             title="Acciones"
             align="center"
-            width={160}
+            width={200}
             render={(_, record: AdeudoOficina) =>
               record.estatus_pago === "PENDIENTE" ? (
                 <Button
