@@ -51,6 +51,7 @@ def solo_admin(request):
 
 @router.get("/insumos", response=list[InsumoOut])
 def listar_insumos(request, solo_activos: bool = True, categoria: str = None):
+    """Lista todos los insumos y herramientas, con opción de filtrar por activos y categoría."""
     qs = Insumo.objects.select_related("stock_consumible").prefetch_related("items_unicos").all()
     if solo_activos:
         qs = qs.filter(activo=True)
@@ -62,6 +63,7 @@ def listar_insumos(request, solo_activos: bool = True, categoria: str = None):
 @router.post("/insumos", response={201: InsumoOut, 400: ErrorOut})
 @transaction.atomic
 def crear_insumo(request, payload: InsumoIn):
+    """Crea un nuevo insumo o herramienta en el catálogo de oficina."""
     solo_admin(request)
     insumo = Insumo.objects.create(creado_por=request.auth, **payload.dict())
     # Si es consumible, inicializamos su registro de stock en 0 automáticamente
@@ -72,6 +74,7 @@ def crear_insumo(request, payload: InsumoIn):
 
 @router.put("/insumos/{insumo_id}", response=InsumoOut)
 def actualizar_insumo(request, insumo_id: int, payload: InsumoIn):
+    """Actualiza los datos de un insumo o herramienta en el catálogo de oficina."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=insumo_id)
     for attr, value in payload.dict().items():
@@ -98,12 +101,14 @@ def desactivar_insumo(request, insumo_id: int):
 
 @router.get("/kits", response=list[KitOut])
 def listar_kits(request):
+    """Lista todos los kits activos, con sus insumos y cantidades correspondientes."""
     return Kit.objects.filter(activo=True).prefetch_related("items__insumo").order_by("nombre")
 
 
 @router.post("/kits", response={201: KitOut})
 @transaction.atomic
 def crear_kit(request, payload: KitIn):
+    """Crea un nuevo kit predefinido en el catálogo de oficina."""
     solo_admin(request)
     kit = Kit.objects.create(
         creado_por=request.auth,
@@ -119,6 +124,7 @@ def crear_kit(request, payload: KitIn):
 @router.put("/kits/{kit_id}", response=KitOut)
 @transaction.atomic
 def actualizar_kit(request, kit_id: int, payload: KitIn):
+    """Actualiza los datos de un kit y reemplaza su detalle de insumos."""
     solo_admin(request)
     kit = get_object_or_404(Kit, id=kit_id)
     kit.nombre = payload.nombre
@@ -140,6 +146,7 @@ def actualizar_kit(request, kit_id: int, payload: KitIn):
 
 @router.get("/items-unicos", response=list[ItemUnicoOut])
 def listar_items_unicos(request, insumo_id: int = None, estatus: str = None):
+    """Lista todos los items únicos, con opción de filtrar por insumo y estatus."""
     qs = ItemUnico.objects.select_related("insumo").all()
     if insumo_id:
         qs = qs.filter(insumo_id=insumo_id)
@@ -150,6 +157,7 @@ def listar_items_unicos(request, insumo_id: int = None, estatus: str = None):
 
 @router.post("/items-unicos", response={201: ItemUnicoOut, 400: ErrorOut})
 def registrar_item_unico(request, payload: ItemUnicoIn):
+    """Registra un nuevo item único (herramienta o insumo con número de serie)."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=payload.insumo_id)
     if insumo.tipo_control != Insumo.TipoControl.SERIE:
@@ -199,6 +207,7 @@ def registrar_entrada_consumible(request, payload: EntradaConsumibleIn):
 
 @router.get("/adeudos", response=list[AdeudoOut])
 def listar_todos_adeudos(request, solo_pendientes: bool = True):
+    """Lista todos los adeudos de trabajadores, con opción de filtrar solo los pendientes."""
     solo_admin(request)
     qs = AdeudoTrabajador.objects.select_related("trabajador", "insumo", "item_unico").all()
     if solo_pendientes:

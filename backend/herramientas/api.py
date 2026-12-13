@@ -234,17 +234,6 @@ def obtener_mi_resguardo(request):
     )
 
 
-@api.get("/trabajadores/{trabajador_id}/resguardo", response=list[ResguardoOut], tags=["Almacén"])
-def obtener_resguardo_trabajador(request, trabajador_id: int):
-    """Permite al almacenista/admin ver qué tiene un trabajador (útil para traspasos o devoluciones)."""
-    verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
-    return (
-        ResguardoActual.objects.filter(trabajador_id=trabajador_id, activo=True)
-        .select_related("insumo", "item_unico")
-        .order_by("-fecha_entrega")
-    )
-
-
 @api.get("/mis-adeudos", response=list[AdeudoOut], tags=["Trabajador"])
 def obtener_mis_adeudos(request):
     """Lista los adeudos pendientes o históricos del trabajador."""
@@ -255,19 +244,15 @@ def obtener_mis_adeudos(request):
     )
 
 
-@api.post("/adeudos/reportar-perdida", response={201: AdeudoOut, 400: ErrorOut}, tags=["Adeudos"])
-def reportar_perdida(request, payload: ReportarPerdidaIn):
-    """Registra la pérdida de una herramienta y activa la marca roja de adeudo."""
-    verificar_rol(request.auth, [Usuario.Rol.ADMIN, Usuario.Rol.ALMACENISTA])
-    try:
-        adeudo = services.registrar_perdida_herramienta(
-            resguardo_id=payload.resguardo_id,
-            reportado_por=request.auth,
-            observaciones=payload.observaciones,
-        )
-        return 201, adeudo
-    except ValidationError as e:
-        return 400, {"detail": e.message}
+@api.get("/trabajadores/{trabajador_id}/resguardo", response=list[ResguardoOut], tags=["Almacén"])
+def obtener_resguardo_trabajador(request, trabajador_id: int):
+    """Permite al almacenista/admin ver qué tiene un trabajador (útil para traspasos o devoluciones)."""
+    verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
+    return (
+        ResguardoActual.objects.filter(trabajador_id=trabajador_id, activo=True)
+        .select_related("insumo", "item_unico")
+        .order_by("-fecha_entrega")
+    )
 
 
 @api.post("/adeudos/reportar-perdida", response={201: AdeudoOut, 400: ErrorOut}, tags=["Bajas y Adeudos"])

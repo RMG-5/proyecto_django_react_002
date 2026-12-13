@@ -119,6 +119,7 @@ class ResguardoActualAdmin(AuditadoAdmin):
     list_display = ('trabajador', 'insumo', 'item_unico', 'cantidad', 'activo', 'fecha_entrega')
     list_filter = ('activo', 'insumo')
     search_fields = ('trabajador__username', 'insumo__nombre', 'item_unico__numero_serie')
+    # autocomplete_fields = ['trabajador', 'insumo', 'item_unico']
 
 
 @admin.register(AdeudoTrabajador)
@@ -134,6 +135,7 @@ class HistorialMovimientoLogAdmin(admin.ModelAdmin):
     list_display = ('fecha_hora', 'tipo_accion', 'insumo', 'cantidad', 'almacenista', 'usuario_origen', 'usuario_destino')
     list_filter = ('tipo_accion', 'fecha_hora')
     search_fields = ('insumo__nombre', 'detalle', 'tokens_utilizados')
+    readonly_fields = [f.name for f in HistorialMovimientoLog._meta.fields]
 
     def has_add_permission(self, request):
         return False
