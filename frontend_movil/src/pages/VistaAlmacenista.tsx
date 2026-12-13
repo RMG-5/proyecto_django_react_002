@@ -1,16 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   ClipboardList,
   KeyRound,
   CheckCheck,
+  QrCode,
+  Keyboard,
+  ArrowLeftRight,
+  X,
+  RefreshCw,
 } from "lucide-react";
 import api from "../api/axios";
+import { EscanerQR } from "../components/EscanerQR";
 
 interface DetalleOrden {
   id: number;
+  insumo_id: number;
   insumo_nombre: string;
   tipo_control: string;
+  item_unico_id: number | null;
   numero_serie: string | null;
   cantidad: number;
 }
@@ -19,39 +27,86 @@ interface Orden {
   id: number;
   tipo_movimiento: string;
   estatus: string;
+  trabajador_origen_nombre: string | null;
+  trabajador_destino_nombre: string | null;
   motivo: string;
   token_origen_validado: boolean;
   token_destino_validado: boolean;
   detalles: DetalleOrden[];
 }
 
+interface ItemDisponible {
+  id: number;
+  insumo_id: number;
+  numero_serie: string;
+}
+
+interface Trabajador {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  numero_empleado: string | null;
+}
+
+interface ResguardoTrabajador {
+  id: number;
+  insumo_id?: number;
+  insumo_nombre: string;
+  numero_serie: string | null;
+  cantidad: number;
+}
+
 export function VistaAlmacenista() {
   const [ordenes, setOrdenes] = useState<Orden[]>([]);
-  const [ordenActiva, setOrdenActiva] = useState<Orden | null>(null);
-  const [rolFirmante, setRolFirmante] = useState<"ORIGEN" | "DESTINO">(
-    "DESTINO",
-  );
-  const [codigo, setCodigo] = useState("");
-  const [mensaje, setMensaje] = useState("");
+  const [itemsDisponibles, setItemsDisponibles] = useState<ItemDisponible[]>([]);
   const [cargando, setCargando] = useState(true);
 
-  const cargarOrdenes = () => {
+  // Estados para Modal de Validación (QR / PIN + Series)
+  const [ordenActiva, setOrdenActiva] = useState<Orden | null>(null);
+  const [rolFirmante, setRolFirmante] = useState<"ORIGEN" | "DESTINO">("DESTINO");
+  const [modoCaptura, setModoCaptura] = useState<"PIN" | "QR">("PIN");
+  const [codigo, setCodigo] = useState("");
+  const [seriesSeleccionadas, setSeriesSeleccionadas] = useState<Record<number, number>>({});
+  const [mensajeError, setMensajeError] = useState("");
+  const [procesando, setProcesando] = useState(false);
+
+  // Estados para Modal de Traspaso Rápido en Campo
+  const [modalTraspaso, setModalTraspaso] = useState(false);
+  const [trabajadores, setTrabajadores] = useState<Trabajador[]>([]);
+  const [origenId, setOrigenId] = useState<string>("");
+  const [destinoId, setDestinoId] = useState<string>("");
+  const [resguardoOrigen, setResguardoOrigen] = useState<ResguardoTrabajador[]>([]);
+  const [resguardoSeleccionadoId, setResguardoSeleccionadoId] = useState<string>("");
+  const [errorTraspaso, setErrorTraspaso] = useState("");
+
+  const cargarDatos = useCallback(async () => {
     setCargando(true);
-    api
-      .get<Orden[]>("/ordenes/pendientes-almacen")
-      .then((res) => setOrdenes(res.data))
-      .finally(() => setCargando(false));
-  };
+    try {
+      const [ordenesRes, itemsRes] = await Promise.all([
+        api.get<Orden[]>("/ordenes/pendientes-almacen"),
+        api.get<ItemDisponible[]>("/catalogo/items-disponibles"),
+      ]);
+      setOrdenes(ordenesRes.data);
+      setItemsDisponibles(itemsRes.data);
+    } catch (error) {
+      console.error("Error cargando almacén:", error);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
 
   useEffect(() => {
-    cargarOrdenes();
-  }, []);
+    cargarDatos();
+  }, [cargarDatos]);
 
   const abrirValidacion = (orden: Orden) => {
     setOrdenActiva(orden);
     setCodigo("");
-    setMensaje("");
-    // Si es devolución o traspaso sin firma de origen, empezamos por ORIGEN
+    setMensajeError("");
+    setModoCaptura("PIN");
+    setSeriesSeleccionadas({});
+
     if (
       orden.tipo_movimiento === "DEVOLUCION" ||
       (orden.tipo_movimiento === "TRASPASO" && !orden.token_origen_validado)
@@ -62,29 +117,151 @@ export function VistaAlmacenista() {
     }
   };
 
-  const confirmarToken = async () => {
-    if (!ordenActiva || codigo.length !== 6) return;
+  const enviarValidacion = async (codigoAValidar: string) => {
+    if (!ordenActiva || codigoAValidar.length !== 6) return;
+
+    // Verificar si faltan series por elegir en entregas
+    if (["ENTREGA", "REEMPLAZO_ROTURA"].includes(ordenActiva.tipo_movimiento)) {
+      const faltantes = ordenActiva.detalles.filter(
+        (d) => d.tipo_control === "SERIE" && !d.item_unico_id && !seriesSeleccionadas[d.id]
+      );
+      if (faltantes.length > 0) {
+        setMensajeError(`Selecciona el número de serie para: ${faltantes[0].insumo_nombre}`);
+        return;
+      }
+    }
+
+    setProcesando(true);
+    setMensajeError("");
     try {
-      await api.post(`/ordenes/${ordenActiva.id}/validar-token`, {
-        rol_firmante: rolFirmante,
-        codigo_ingresado: codigo,
-      });
-      setOrdenActiva(null);
-      cargarOrdenes();
+      const { data: ordenActualizada } = await api.post<Orden>(
+        `/ordenes/${ordenActiva.id}/validar-token`,
+        {
+          rol_firmante: rolFirmante,
+          codigo_ingresado: codigoAValidar,
+          series_asignadas: seriesSeleccionadas,
+        }
+      );
+
+      // Si es traspaso y falta la segunda firma (DESTINO), pasamos directo al paso 2
+      if (
+        ordenActualizada.tipo_movimiento === "TRASPASO" &&
+        ordenActualizada.estatus === "APROBADA" &&
+        !ordenActualizada.token_destino_validado
+      ) {
+        setOrdenActiva(ordenActualizada);
+        setRolFirmante("DESTINO");
+        setCodigo("");
+        setModoCaptura("PIN");
+      } else {
+        setOrdenActiva(null);
+        await cargarDatos();
+      }
     } catch (err: any) {
-      setMensaje(err.response?.data?.detail || "Código inválido");
+      setMensajeError(err.response?.data?.detail || "Código inválido o expirado");
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  // Lógica de Traspaso Directo
+  const abrirTraspaso = async () => {
+    setErrorTraspaso("");
+    setOrigenId("");
+    setDestinoId("");
+    setResguardoOrigen([]);
+    setResguardoSeleccionadoId("");
+    setModalTraspaso(true);
+
+    if (trabajadores.length === 0) {
+      const { data } = await api.get<Trabajador[]>("/usuarios?rol=TRABAJADOR");
+      setTrabajadores(data);
+    }
+  };
+
+  const alCambiarOrigen = async (nuevoOrigenId: string) => {
+    setOrigenId(nuevoOrigenId);
+    setResguardoSeleccionadoId("");
+    if (!nuevoOrigenId) {
+      setResguardoOrigen([]);
+      return;
+    }
+    const { data } = await api.get<ResguardoTrabajador[]>(
+      `/trabajadores/${nuevoOrigenId}/resguardo`
+    );
+    setResguardoOrigen(data);
+  };
+
+  const crearTraspasoDirecto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!origenId || !destinoId || !resguardoSeleccionadoId) return;
+    if (origenId === destinoId) {
+      setErrorTraspaso("El trabajador que entrega y el que recibe deben ser distintos.");
+      return;
+    }
+
+    const itemElegido = resguardoOrigen.find((r) => r.id === Number(resguardoSeleccionadoId));
+    if (!itemElegido) return;
+
+    setProcesando(true);
+    setErrorTraspaso("");
+    try {
+      // Obtenemos catálogo para mapear el insumo_id si no viene directo
+      const { data: cat } = await api.get<any[]>("/catalogo/insumos");
+      const insumoMatch = cat.find((c) => c.nombre === itemElegido.insumo_nombre);
+
+      const { data: nuevaOrden } = await api.post<Orden>("/ordenes", {
+        tipo_movimiento: "TRASPASO",
+        trabajador_origen_id: Number(origenId),
+        trabajador_destino_id: Number(destinoId),
+        items_solicitados: [
+          {
+            insumo_id: insumoMatch?.id,
+            cantidad: itemElegido.cantidad,
+          },
+        ],
+        motivo: "Traspaso directo registrado en campo",
+        auto_aprobar: true,
+      });
+
+      setModalTraspaso(false);
+      await cargarDatos();
+      abrirValidacion(nuevaOrden);
+    } catch (err: any) {
+      setErrorTraspaso(err.response?.data?.detail || "Error al crear traspaso.");
+    } finally {
+      setProcesando(false);
     }
   };
 
   return (
-    <div className="space-y-4 pb-10">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 pb-12">
+      {/* CABECERA Y BOTÓN DE TRASPASO RÁPIDO */}
+      <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-800">
           <ClipboardList className="h-5 w-5 text-blue-600" />
-          Órdenes Listas en Almacén ({ordenes.length})
+          Ventanilla ({ordenes.length})
         </h2>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={cargarDatos}
+            title="Refrescar órdenes"
+            className="rounded-xl bg-white p-2.5 text-slate-600 shadow-sm border border-slate-200 active:bg-slate-100"
+          >
+            <RefreshCw className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`} />
+          </button>
+          <button
+            onClick={abrirTraspaso}
+            className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm active:bg-slate-800"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            Traspaso Directo
+          </button>
+        </div>
       </div>
 
+      {/* LISTADO DE ÓRDENES LISTAS EN ALMACÉN */}
       {cargando ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
           Buscando órdenes pendientes...
@@ -107,7 +284,7 @@ export function VistaAlmacenista() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
-                Orden #{orden.id} • {orden.tipo_movimiento}
+                Orden #{orden.id} • {orden.tipo_movimiento.replace("_", " ")}
               </span>
               {orden.tipo_movimiento === "TRASPASO" && (
                 <span className="text-[11px] font-semibold text-amber-600">
@@ -116,12 +293,32 @@ export function VistaAlmacenista() {
               )}
             </div>
 
+            {/* Actores involucrados */}
+            <div className="mt-2 text-xs text-slate-500">
+              {orden.trabajador_origen_nombre && (
+                <p>
+                  <strong className="text-slate-700">Entrega:</strong>{" "}
+                  {orden.trabajador_origen_nombre}
+                </p>
+              )}
+              {orden.trabajador_destino_nombre && (
+                <p>
+                  <strong className="text-slate-700">Recibe:</strong>{" "}
+                  {orden.trabajador_destino_nombre}
+                </p>
+              )}
+            </div>
+
             <ul className="my-3 space-y-1.5 text-sm text-slate-700">
               {orden.detalles.map((d) => (
                 <li key={d.id} className="flex justify-between">
                   <span>• {d.insumo_nombre}</span>
                   <span className="font-semibold text-slate-900">
-                    {d.numero_serie ? `SN: ${d.numero_serie}` : `x${d.cantidad}`}
+                    {d.numero_serie
+                      ? `SN: ${d.numero_serie}`
+                      : d.tipo_control === "SERIE"
+                      ? "Serie por asignar"
+                      : `x${d.cantidad}`}
                   </span>
                 </li>
               ))}
@@ -132,56 +329,264 @@ export function VistaAlmacenista() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-bold text-white shadow-sm active:bg-emerald-700"
             >
               <CheckCircle2 className="h-5 w-5" />
-              Validar con Código
+              Despachar / Validar Firma
             </button>
           </div>
         ))
       )}
 
-      {/* MODAL CAPTURA DE TOKEN */}
+      {/* =========================================================
+          MODAL 1: CAPTURA DE SERIES + ESCÁNER QR / TECLADO PIN
+          ========================================================= */}
       {ordenActiva && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 sm:rounded-2xl">
-            <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
-              <KeyRound className="h-5 w-5 text-emerald-600" />
-              Validar Firma ({rolFirmante})
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
+                <KeyRound className="h-5 w-5 text-emerald-600" />
+                Firma ({rolFirmante}) • Orden #{ordenActiva.id}
+              </div>
+              <button
+                onClick={() => setOrdenActiva(null)}
+                className="rounded-lg p-1 text-slate-400"
+              >
+                <X className="h-6 w-6" />
+              </button>
             </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Ingresa los 6 dígitos que aparecen en el celular del trabajador (
-              {rolFirmante.toLowerCase()}):
-            </p>
+            {/* SELECTOR DE NÚMERO DE SERIE (si aplica en entregas) */}
+            {["ENTREGA", "REEMPLAZO_ROTURA"].includes(ordenActiva.tipo_movimiento) &&
+              ordenActiva.detalles.some(
+                (d) => d.tipo_control === "SERIE" && !d.item_unico_id
+              ) && (
+                <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs font-bold uppercase text-amber-800">
+                    Asigna el Número de Serie Físico:
+                  </p>
+                  {ordenActiva.detalles
+                    .filter((d) => d.tipo_control === "SERIE" && !d.item_unico_id)
+                    .map((det) => {
+                      const opciones = itemsDisponibles.filter(
+                        (i) => i.insumo_id === det.insumo_id
+                      );
+                      return (
+                        <div key={det.id}>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            {det.insumo_nombre}:
+                          </label>
+                          <select
+                            value={seriesSeleccionadas[det.id] || ""}
+                            onChange={(e) =>
+                              setSeriesSeleccionadas((prev) => ({
+                                ...prev,
+                                [det.id]: Number(e.target.value),
+                              }))
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-semibold"
+                          >
+                            <option value="">-- Seleccionar Serie --</option>
+                            {opciones.map((op) => (
+                              <option key={op.id} value={op.id}>
+                                SN: {op.numero_serie}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
 
-            <input
-              type="tel"
-              maxLength={6}
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
-              placeholder="000000"
-              className="mt-4 w-full rounded-2xl border-2 border-slate-300 py-4 text-center text-3xl font-black tracking-[0.4em] outline-none focus:border-emerald-600"
-            />
+            {/* SELECTOR DE MODO: PIN NUMÉRICO VS CÁMARA QR */}
+            <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setModoCaptura("PIN")}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold ${
+                  modoCaptura === "PIN"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500"
+                }`}
+              >
+                <Keyboard className="h-4 w-4" />
+                Digitar PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoCaptura("QR")}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold ${
+                  modoCaptura === "QR"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500"
+                }`}
+              >
+                <QrCode className="h-4 w-4" />
+                Escanear QR
+              </button>
+            </div>
 
-            {mensaje && (
-              <p className="mt-2 text-center text-sm font-medium text-red-600">
-                {mensaje}
+            {modoCaptura === "PIN" ? (
+              <>
+                <p className="mt-3 text-xs text-slate-500">
+                  Digita los 6 dígitos del trabajador ({rolFirmante.toLowerCase()}):
+                </p>
+                <input
+                  type="tel"
+                  maxLength={6}
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  className="mt-2 w-full rounded-2xl border-2 border-slate-300 py-3.5 text-center text-3xl font-black tracking-[0.4em] outline-none focus:border-emerald-600"
+                />
+              </>
+            ) : (
+              <div className="mt-3">
+                <EscanerQR
+                  onScan={(texto) => {
+                    setCodigo(texto);
+                    enviarValidacion(texto);
+                  }}
+                  onErrorCamara={(msg) => {
+                    setMensajeError(msg);
+                    setModoCaptura("PIN");
+                  }}
+                />
+              </div>
+            )}
+
+            {mensajeError && (
+              <p className="mt-2 text-center text-xs font-bold text-red-600">
+                {mensajeError}
               </p>
             )}
 
             <div className="mt-5 flex gap-3">
               <button
+                type="button"
                 onClick={() => setOrdenActiva(null)}
                 className="w-1/3 rounded-xl bg-slate-100 py-3.5 font-semibold text-slate-600"
               >
                 Cancelar
               </button>
+
               <button
-                onClick={confirmarToken}
-                disabled={codigo.length !== 6}
+                type="button"
+                onClick={() => enviarValidacion(codigo)}
+                disabled={codigo.length !== 6 || procesando}
                 className="w-2/3 rounded-xl bg-emerald-600 py-3.5 font-bold text-white disabled:opacity-40"
               >
-                Confirmar Movimiento
+                {procesando ? "Validando..." : "Confirmar"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================
+          MODAL 2: TRASPASO DIRECTO ENTRE TRABAJADORES EN CAMPO
+          ========================================================= */}
+      {modalTraspaso && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-800">
+                Traspaso Directo en Campo
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalTraspaso(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {errorTraspaso && (
+              <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-600">
+                {errorTraspaso}
+              </div>
+            )}
+
+            <form onSubmit={crearTraspasoDirecto} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  1. Quién Entrega (Origen)
+                </label>
+                <select
+                  required
+                  value={origenId}
+                  onChange={(e) => alCambiarOrigen(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm"
+                >
+                  <option value="">-- Seleccionar Trabajador --</option>
+                  {trabajadores.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.first_name || t.last_name
+                        ? `${t.first_name} ${t.last_name}`.trim()
+                        : t.username}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  2. Herramienta en su Resguardo
+                </label>
+                <select
+                  required
+                  disabled={!origenId || resguardoOrigen.length === 0}
+                  value={resguardoSeleccionadoId}
+                  onChange={(e) => setResguardoSeleccionadoId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm disabled:opacity-50"
+                >
+                  <option value="">
+                    {origenId && resguardoOrigen.length === 0
+                      ? "Sin herramientas en resguardo"
+                      : "-- Seleccionar Herramienta --"}
+                  </option>
+                  {resguardoOrigen.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.insumo_nombre}{" "}
+                      {r.numero_serie
+                        ? `(SN: ${r.numero_serie})`
+                        : `(x${r.cantidad})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  3. Quién Recibe (Destino)
+                </label>
+                <select
+                  required
+                  value={destinoId}
+                  onChange={(e) => setDestinoId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm"
+                >
+                  <option value="">-- Seleccionar Trabajador --</option>
+                  {trabajadores
+                    .filter((t) => String(t.id) !== origenId)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.first_name || t.last_name
+                          ? `${t.first_name} ${t.last_name}`.trim()
+                          : t.username}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                disabled={procesando || !resguardoSeleccionadoId || !destinoId}
+                className="mt-2 w-full rounded-xl bg-blue-600 py-3.5 font-bold text-white disabled:opacity-40"
+              >
+                {procesando ? "Generando..." : "Iniciar Doble Firma"}
+              </button>
+            </form>
           </div>
         </div>
       )}

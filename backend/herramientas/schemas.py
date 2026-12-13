@@ -157,7 +157,7 @@ class ErrorOut(Schema):
 class InsumoIn(Schema):
     nombre: str
     descripcion: str = ""
-    categoria: str        # 'EQUIPO_SEGURIDAD', 'HERRAMIENTA', 'CONSUMIBLE'
+    categoria: str        # 'EQUIPO DE SEGURIDAD', 'HERRAMIENTA', 'CONSUMIBLE'
     tipo_control: str     # 'SERIE', 'CANTIDAD'
     precio_referencia: Decimal = Decimal("0.00")
     stock_minimo: int = 5
@@ -259,3 +259,112 @@ class ReportarRoturaIn(Schema):
     resguardo_id: int
     cantidad: int = 1
     motivo: str = ""
+
+
+# ==========================================
+# ESQUEMAS ADICIONALES DE OFICINA
+# ==========================================
+
+class UsuarioAdminOut(Schema):
+    id: int
+    username: str
+    first_name: str
+    last_name: str
+    email: str
+    rol: str
+    telefono: Optional[str] = None
+    numero_empleado: Optional[str] = None
+    is_active: bool
+    tiene_adeudos_pendientes: bool
+
+
+class UsuarioCreateIn(Schema):
+    username: str
+    password: str
+    first_name: str = ""
+    last_name: str = ""
+    email: str = ""
+    rol: str = "TRABAJADOR"  # 'ADMINISTRADOR', 'ALMACENISTA', 'TRABAJADOR'
+    telefono: Optional[str] = None
+    numero_empleado: Optional[str] = None
+
+
+class UsuarioUpdateIn(Schema):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    rol: Optional[str] = None
+    telefono: Optional[str] = None
+    numero_empleado: Optional[str] = None
+    password: Optional[str] = None  # Opcional: solo si se desea restablecer clave
+
+
+class OrdenOficinaOut(OrdenOut):
+    trabajador_origen_nombre: Optional[str] = None
+    trabajador_destino_nombre: Optional[str] = None
+    almacenista_nombre: Optional[str] = None
+    foto_evidencia: Optional[str] = None
+
+    @staticmethod
+    def resolve_trabajador_origen_nombre(obj):
+        if obj.trabajador_origen:
+            return obj.trabajador_origen.get_full_name() or obj.trabajador_origen.username
+        return None
+
+    @staticmethod
+    def resolve_trabajador_destino_nombre(obj):
+        if obj.trabajador_destino:
+            return obj.trabajador_destino.get_full_name() or obj.trabajador_destino.username
+        return None
+
+    @staticmethod
+    def resolve_almacenista_nombre(obj):
+        if obj.almacenista:
+            return obj.almacenista.get_full_name() or obj.almacenista.username
+        return None
+
+    @staticmethod
+    def resolve_foto_evidencia(obj):
+        return obj.foto_evidencia.url if obj.foto_evidencia else None
+
+
+class RechazarOrdenIn(Schema):
+    motivo_rechazo: str
+
+
+class HistorialLogOut(Schema):
+    id: int
+    fecha_hora: datetime
+    tipo_accion: str
+    insumo_nombre: str
+    numero_serie: Optional[str] = None
+    cantidad: int
+    almacenista_nombre: str
+    usuario_origen_nombre: Optional[str] = None
+    usuario_destino_nombre: Optional[str] = None
+    detalle: str
+    tokens_utilizados: str
+
+    @staticmethod
+    def resolve_insumo_nombre(obj):
+        return obj.insumo.nombre
+
+    @staticmethod
+    def resolve_numero_serie(obj):
+        return obj.item_unico.numero_serie if obj.item_unico else None
+
+    @staticmethod
+    def resolve_almacenista_nombre(obj):
+        return obj.almacenista.get_full_name() or obj.almacenista.username
+
+    @staticmethod
+    def resolve_usuario_origen_nombre(obj):
+        if obj.usuario_origen:
+            return obj.usuario_origen.get_full_name() or obj.usuario_origen.username
+        return None
+
+    @staticmethod
+    def resolve_usuario_destino_nombre(obj):
+        if obj.usuario_destino:
+            return obj.usuario_destino.get_full_name() or obj.usuario_destino.username
+        return None

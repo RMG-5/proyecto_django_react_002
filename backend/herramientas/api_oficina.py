@@ -1,6 +1,7 @@
 import io
 from datetime import datetime
 from django.db import transaction
+from django.contrib.auth.hashers import make_password
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -21,6 +22,8 @@ from .models import (
     StockConsumible,
     ResguardoActual,
     AdeudoTrabajador,
+    OrdenMovimiento, 
+    HistorialMovimientoLog
 )
 from .schemas import (
     InsumoIn,
@@ -34,6 +37,12 @@ from .schemas import (
     AdeudoOut,
     SaldarAdeudoIn,
     ErrorOut,
+    UsuarioAdminOut,
+    UsuarioCreateIn,
+    UsuarioUpdateIn,
+    OrdenOficinaOut,
+    RechazarOrdenIn,
+    HistorialLogOut,
 )
 
 
@@ -41,7 +50,7 @@ router = Router(tags=["Panel Oficina (CRUD y Reportes)"])
 
 
 def solo_admin(request):
-    if request.auth.rol != Usuario.Rol.ADMIN and not request.auth.is_superuser:
+    if request.auth.rol != Usuario.Rol.ADMINISTRADOR and not request.auth.is_superuser:
         raise HttpError(403, "Acceso exclusivo para administradores de oficina.")
 
 
@@ -402,3 +411,139 @@ def exportar_reporte_excel(request, tipo: str = "inventario", trabajador_id: int
     )
     response["Content-Disposition"] = f'attachment; filename="{nombre_archivo}"'
     return response
+
+
+# ==============================================================================
+# 6. GESTIÓN DE USUARIOS Y ROLES (DIRECTORIO, ALTA Y EDICIÓN)
+# ==============================================================================
+
+@router.get("/usuarios", response=list[UsuarioAdminOut])
+def listar_usuarios_oficina(
+    request, rol: str = None, solo_activos: bool = None, buscar: str = None
+):
+    """Directorio completo de personal para la tabla administrativa."""
+    solo_admin(request)
+    qs = Usuario.objects.all()
+    if solo_activos is not None:
+        qs = qs.filter(is_active=solo_activos)
+    if rol:
+        qs = qs.filter(rol=rol)
+    if buscar:
+        qs = qs.filter(
+            Q(username__icontains=buscar)
+            | Q(first_name__icontains=buscar)
+            | Q(last_name__icontains=buscar)
+            | Q(numero_empleado__icontains=buscar)
+        )
+    return qs.order_by("-is_active", "first_name", "username")
+
+
+@router.post("/usuarios", response={201: UsuarioAdminOut, 400: ErrorOut})
+def crear_usuario_oficina(request, payload: UsuarioCreateIn):
+    """Da de alta un nuevo trabajador, almacenista o administrador."""
+    solo_admin(request)
+    if Usuario.objects.filter(username=payload.username).exists():
+        return 400, {"detail": f"El nombre de usuario '{payload.username}' ya está en uso."}
+    if payload.numero_empleado and Usuario.objects.filter(numero_empleado=payload.numero_empleado).exists():
+        return 400, {"detail": f"El número de empleado '{payload.numero_empleado}' ya existe."}
+
+    usuario = Usuario.objects.create(
+        username=payload.username,
+        password=make_password(payload.password),
+        first_name=payload.first_name,
+        last_name=payload.last_name,
+        email=payload.email,
+        rol=payload.rol,
+        telefono=payload.telefono,
+        numero_empleado=payload.numero_empleado or None,
+        is_active=True,
+    )
+    return 201, usuario
+
+
+@router.patch("/usuarios/{usuario_id}", response={200: UsuarioAdminOut, 400: ErrorOut})
+def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateIn):
+    """Edita datos, cambia rol o restablece la contraseña de un usuario."""
+    solo_admin(request)
+    usuario = get_object_or_404(Usuario, id=usuario_id)
+    datos = payload.dict(exclude_unset=True)
+
+    nuevo_num = datos.get("numero_empleado")
+    if nuevo_num and Usuario.objects.filter(numero_empleado=nuevo_num).exclude(id=usuario_id).exists():
+        return 400, {"detail": f"El número de empleado '{nuevo_num}' pertenece a otro usuario."}
+
+    if "password" in datos:
+        nueva_clave = datos.pop("password")
+        if nueva_clave:
+            usuario.password = make_password(nueva_clave)
+
+    for attr, value in datos.items():
+        setattr(usuario, attr, value)
+
+    usuario.save()
+    return 200, usuario
+
+
+# ==============================================================================
+# 7. BANDEJA DE ÓRDENES E INCIDENCIAS (MONITOREO Y RECHAZO)
+# ==============================================================================
+
+@router.get("/ordenes", response=list[OrdenOficinaOut])
+def listar_todas_ordenes(
+    request, estatus: str = None, tipo_movimiento: str = None
+):
+    """Bandeja de solicitudes e historial de órdenes para Oficina."""
+    solo_admin(request)
+    qs = (
+        OrdenMovimiento.objects.select_related(
+            "trabajador_origen", "trabajador_destino", "almacenista"
+        )
+        .prefetch_related("detalles__insumo", "detalles__item_unico")
+        .all()
+    )
+    if estatus:
+        qs = qs.filter(estatus=estatus)
+    if tipo_movimiento:
+        qs = qs.filter(tipo_movimiento=tipo_movimiento)
+    return qs.order_by("-fecha_creacion")
+
+
+@router.post("/ordenes/{orden_id}/rechazar", response={200: OrdenOficinaOut, 400: ErrorOut})
+def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
+    """Rechaza una solicitud pendiente dejando constancia del motivo."""
+    solo_admin(request)
+    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
+    if orden.estatus != OrdenMovimiento.EstatusOrden.PENDIENTE:
+        return 400, {"detail": "Solo se pueden rechazar órdenes en estado Pendiente."}
+
+    orden.estatus = OrdenMovimiento.EstatusOrden.RECHAZADA
+    orden.motivo = f"{orden.motivo} | Rechazada por oficina: {payload.motivo_rechazo}".strip(" |")
+    orden.modificado_por = request.auth
+    orden.save()
+    return 200, orden
+
+
+# ==============================================================================
+# 8. BITÁCORA INMUTABLE DE AUDITORÍA (HISTORIAL DE MOVIMIENTOS)
+# ==============================================================================
+
+@router.get("/historial", response=list[HistorialLogOut])
+def consultar_historial_movimientos(
+    request, trabajador_id: int = None, insumo_id: int = None, tipo_accion: str = None
+):
+    """Consulta la caja negra del sistema con filtros por empleado, insumo o acción."""
+    solo_admin(request)
+    qs = HistorialMovimientoLog.objects.select_related(
+        "almacenista", "usuario_origen", "usuario_destino", "insumo", "item_unico"
+    ).all()
+
+    if trabajador_id:
+        qs = qs.filter(
+            Q(usuario_origen_id=trabajador_id) | Q(usuario_destino_id=trabajador_id)
+        )
+    if insumo_id:
+        qs = qs.filter(insumo_id=insumo_id)
+    if tipo_accion:
+        qs = qs.filter(tipo_accion=tipo_accion)
+
+    return qs[:500]  # Límite sano para rendimiento en pantalla

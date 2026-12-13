@@ -2,6 +2,9 @@ from typing import Optional
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from ninja import File
+from ninja.files import UploadedFile
 from ninja.errors import HttpError
 from ninja_extra import NinjaExtraAPI
 from ninja_jwt.controller import NinjaJWTDefaultController
@@ -30,6 +33,7 @@ from .schemas import (
     KitOut,
     ItemUnicoOut,
     ErrorOut,
+    OrdenOficinaOut,
 )
 from .api_oficina import router as oficina_router
 from . import services
@@ -125,7 +129,7 @@ def listar_items_disponibles(request, insumo_id: Optional[int] = None):
 # 3. GESTIÓN DE ÓRDENES (OFICINA Y CAMPO)
 # ==========================================
 
-@api.post("/ordenes", response={201: OrdenOut, 400: ErrorOut}, tags=["Órdenes"])
+@api.post("/ordenes", response={201: OrdenOficinaOut, 400: ErrorOut}, tags=["Órdenes"])
 def crear_orden(request, payload: CrearOrdenIn):
     """Crea una orden de Entrega, Devolución, Traspaso o Reemplazo."""
     usuario = request.auth
@@ -172,6 +176,66 @@ def aprobar_orden(request, orden_id: int):
 
     orden.estatus = OrdenMovimiento.EstatusOrden.APROBADA
     orden.modificado_por = request.auth
+    orden.save()
+    return 200, orden
+
+
+@api.get("/mis-ordenes", response=list[OrdenOficinaOut], tags=["Órdenes"])
+def listar_mis_ordenes(request, solo_activas: bool = True):
+    """
+    Devuelve las órdenes donde el trabajador logueado participa como origen o destino.
+    Permite mostrar tanto el semáforo de solicitudes (PENDIENTE/RECHAZADA)
+    como las órdenes listas para firmar con QR/PIN (APROBADA).
+    """
+    usuario = request.auth
+    qs = (
+        OrdenMovimiento.objects.filter(
+            Q(trabajador_origen=usuario) | Q(trabajador_destino=usuario)
+        )
+        .select_related("trabajador_origen", "trabajador_destino", "almacenista")
+        .prefetch_related("detalles__insumo", "detalles__item_unico")
+    )
+
+    if solo_activas:
+        qs = qs.filter(
+            estatus__in=[
+                OrdenMovimiento.EstatusOrden.PENDIENTE,
+                OrdenMovimiento.EstatusOrden.APROBADA,
+            ]
+        )
+
+    return qs.order_by("-fecha_creacion")
+
+
+@api.post(
+    "/ordenes/{orden_id}/evidencia",
+    response={200: OrdenOficinaOut, 400: ErrorOut},
+    tags=["Órdenes"],
+)
+def subir_evidencia_orden(request, orden_id: int, foto: UploadedFile = File(...)):
+    """
+    Permite al trabajador o almacenista adjuntar la foto de evidencia
+    (ej. herramienta rota o desgastada) mediante multipart/form-data.
+    """
+    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
+    usuario = request.auth
+
+    es_participante = usuario.id in [
+        orden.creado_por_id,
+        orden.trabajador_origen_id,
+        orden.trabajador_destino_id,
+    ]
+    es_staff = usuario.rol in [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA]
+
+    if not es_participante and not es_staff:
+        raise HttpError(403, "No tienes permisos para subir evidencia a esta orden.")
+
+    # Validar tipo de archivo básico
+    if not foto.content_type or not foto.content_type.startswith("image/"):
+        return 400, {"detail": "El archivo debe ser una imagen válida (JPG, PNG, WEBP)."}
+
+    orden.foto_evidencia = foto
+    orden.modificado_por = usuario
     orden.save()
     return 200, orden
 
