@@ -42,8 +42,11 @@ def perfil_actual(request):
     return {
         "id": usuario.id,
         "username": usuario.username,
+        "nombre_completo": usuario.get_full_name() or usuario.username,
         "email": usuario.email,
-        "es_staff": usuario.is_staff,
+        "rol": usuario.rol,
+        "numero_empleado": usuario.numero_empleado,
+        "tiene_adeudos_pendientes": usuario.tiene_adeudos_pendientes,
     }
 
 api.add_router("/sistema", health_router)

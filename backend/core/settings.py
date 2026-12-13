@@ -29,13 +29,13 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Librerías de terceros y aplicación principal del negocio
     'corsheaders',                # Permite peticiones HTTP desde el origen del frontend
-    'ninja_extra',
+    'ninja_extra',                # Extiende Django Ninja con decoradores y controladores adicionales
     'ninja_jwt',                  # Autenticación JWT para Django Ninja
     'ninja_jwt.token_blacklist',  # Permite invalidar refresh tokens al hacer logout
     'herramientas',               # Aplicación principal del negocio
 ]
 
-# 
+# Modelo de usuario personalizado para el sistema de control de inventario y resguardos
 AUTH_USER_MODEL = 'herramientas.Usuario'
 
 # Cadena de middlewares ejecutados en cada petición HTTP (el orden es estricto)
@@ -142,7 +142,7 @@ STORAGES = {
 # Permite enviar la cabecera Referer en peticiones de mismo origen o degradación HTTPS -> HTTP
 SECURE_REFERRER_POLICY = "no-referrer-when-downgrade"
 
-# 
+# Configuración de correo electrónico: en desarrollo se imprimen los correos en la consola 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Orígenes permitidos para consumir la API desde el navegador (ej. http://localhost:5173 en desarrollo)
@@ -151,7 +151,7 @@ CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 # Orígenes confiables para validación CSRF en formularios (ej. panel /admin/ bajo dominio HTTPS)
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
-#
+# Configuración de autenticación JWT para Django Ninja (ninja_jwt)
 NINJA_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),   # Token de acceso corto por seguridad
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),      # Mantiene la sesión activa 7 días
@@ -159,7 +159,7 @@ NINJA_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,                 # Invalida el refresh token anterior automáticamente
     'UPDATE_LAST_LOGIN': True,                        # Actualiza el campo last_login del usuario en Django
 
-    'ALGORITHM': 'HS256',
+    'ALGORITHM': 'HS256',                             
     'SIGNING_KEY': SECRET_KEY,
     'AUTH_HEADER_TYPES': ('Bearer',),                 # El frontend enviará: Authorization: Bearer <token>
     'USER_ID_FIELD': 'id',

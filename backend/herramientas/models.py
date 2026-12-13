@@ -8,6 +8,7 @@ from django.utils import timezone
 # 1. USUARIOS Y ROLES
 # ==========================================
 
+# Modelo de usuario personalizado para el sistema de control de inventario y resguardos
 class Usuario(AbstractUser):
     class Rol(models.TextChoices):
         ADMINISTRADOR = 'ADMINISTRADOR', 'Administrador (Oficina)'
@@ -17,7 +18,7 @@ class Usuario(AbstractUser):
     rol = models.CharField(max_length=20, choices=Rol.choices, default=Rol.TRABAJADOR, verbose_name="Rol en el sistema")
     telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono")
     numero_empleado = models.CharField(max_length=50, unique=True, blank=True, null=True, verbose_name="Número de Empleado")
-    # Personalisa la etiqueta del campo nativo is_active de Django
+    # Personaliza la etiqueta del campo nativo is_active de Django
     is_active = models.BooleanField(default=True, verbose_name="Trabajador Activo", help_text="Desmarca esta casilla en lugar de eliminar al usuario cuando cause baja."
     )
 
@@ -31,7 +32,7 @@ class Usuario(AbstractUser):
         return self.adeudos.filter(estatus_pago='PENDIENTE').exists()
 
     def __str__(self):
-        return f"{self.get_full_name() or self.username} ({self.get_rol_display()})"
+        return f"{self.get_full_name() or self.username} - {self.get_rol_display()}"
 
 
 # Modelo base abstracto para auditoría en todas las tablas
@@ -53,6 +54,7 @@ class ModeloAuditado(models.Model):
 # 2. CATÁLOGO DE INSUMOS Y KITS
 # ==========================================
 
+# Modelo para insumos y herramientas controladas por cantidad o por número de serie único
 class Insumo(ModeloAuditado):
     class Categoria(models.TextChoices):
         EQUIPO_SEGURIDAD = 'EQUIPO DE SEGURIDAD', 'Equipo de Seguridad Personal'
@@ -82,9 +84,10 @@ class Insumo(ModeloAuditado):
         verbose_name_plural = "Insumos"
 
     def __str__(self):
-        return f"{self.nombre} [{self.get_tipo_control_display()}]"
+        return self.nombre
 
 
+# Modelo para agrupar insumos en Kits predefinidos (ej. Kit de carpintero)
 class Kit(ModeloAuditado):
     nombre = models.CharField(max_length=150, verbose_name="Nombre del Kit")
     descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
@@ -98,6 +101,7 @@ class Kit(ModeloAuditado):
         return self.nombre
 
 
+# Modelo para desglosar los Kits en insumos individuales al momento de crear la orden
 class DetalleKit(models.Model):
     kit = models.ForeignKey(Kit, on_delete=models.CASCADE, related_name='items')
     insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
@@ -164,8 +168,8 @@ class StockConsumible(ModeloAuditado):
     cantidad_disponible = models.PositiveIntegerField(default=0, verbose_name="Cantidad Disponible en Almacén")
     fecha_ultima_compra = models.DateField(null=True, blank=True, verbose_name="Fecha de Última Compra")
     precio_ultima_compra = models.DecimalField(
-        max_digits=10, decimal_places=2, default=0.00, verbose_name="Precio de Última Compra"
-    )
+            max_digits=10, decimal_places=2, default=0.00, verbose_name="Precio de Última Compra"
+        )
 
     class Meta:
         verbose_name = "Stock de Consumible"
@@ -179,6 +183,7 @@ class StockConsumible(ModeloAuditado):
 # 4. ÓRDENES, TOKENS, RESGUARDOS Y ADEUDOS
 # ==========================================
 
+# Modelo para gestionar las órdenes de movimiento de insumos
 class OrdenMovimiento(ModeloAuditado):
     class TipoMovimiento(models.TextChoices):
         ENTREGA = 'ENTREGA', 'Entrega (Almacén -> Trabajador)'
@@ -238,7 +243,7 @@ class DetalleOrdenMovimiento(models.Model):
         verbose_name = "Detalle de Orden"
         verbose_name_plural = "Detalles de Órdenes"
 
-    def str(self):
+    def __str__(self):
         serie = f" (SN: {self.item_unico.numero_serie})" if self.item_unico else ""
         return f"{self.cantidad}x {self.insumo.nombre}{serie}"
 
@@ -260,7 +265,7 @@ class ResguardoActual(ModeloAuditado):
         verbose_name = "Resguardo Actual"
         verbose_name_plural = "Resguardos Actuales"
 
-    def str(self):
+    def __str__(self):
         return f"{self.trabajador.username} -> {self.insumo.nombre} (x{self.cantidad})"
 
 
@@ -283,7 +288,7 @@ class AdeudoTrabajador(ModeloAuditado):
         verbose_name = "Adeudo de Trabajador"
         verbose_name_plural = "Adeudos de Trabajadores"
 
-    def str(self):
+    def __str__(self):
         return f"Adeudo {self.trabajador.username} - ${self.costo_herramienta} ({self.estatus_pago})"
 
 
@@ -306,5 +311,5 @@ class HistorialMovimientoLog(models.Model):
         verbose_name = "Log de Historial"
         verbose_name_plural = "Bitácora de Movimientos"
 
-    def str(self):
+    def __str__(self):
         return f"[{self.fecha_hora:%Y-%m-%d %H:%M}] {self.tipo_accion}: {self.insumo.nombre}"

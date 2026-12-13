@@ -7,9 +7,7 @@ from .models import (
 )
 
 
-# ==========================================
-# 0. Para que el modelo Usuario se muestre en el grupo ""Autenticación y Autorización"
-# ==========================================
+# Permite que el modelo "Usuario" se muestre en el grupo ""Autenticación y Autorización"
 original_get_app_list = admin.AdminSite.get_app_list
 
 def custom_get_app_list(self, request, app_label=None):
@@ -33,38 +31,9 @@ def custom_get_app_list(self, request, app_label=None):
 admin.AdminSite.get_app_list = custom_get_app_list
 
 
-# ==========================================
-# 1. USUARIOS Y ROLES
-# ==========================================
-
-@admin.register(Usuario)
-class CustomUserAdmin(UserAdmin):
-    model = Usuario
-    list_display = ('username', 'numero_empleado', 'first_name', 'last_name', 'rol', 'is_active', 'is_staff')
-    list_filter = ('rol', 'is_active', 'is_staff')
-    search_fields = ('username', 'first_name', 'last_name', 'numero_empleado', 'email')
-
-    fieldsets = UserAdmin.fieldsets + (
-        ('Datos Laborales y Rol', {
-            'fields': ('rol', 'numero_empleado', 'telefono'),
-        }),
-    )
-
-    add_fieldsets = UserAdmin.add_fieldsets + (
-        ('Datos Laborales y Rol', {
-            'fields': ('first_name', 'last_name', 'email', 'rol', 'numero_empleado', 'telefono', 'is_active'),
-        }),
-    )
-
-
-# ==========================================
-# 2. CATÁLOGO DE INSUMOS Y KITS
-# ==========================================
-
-
+# Clase base para guardar automáticamente quién crea o modifica desde el Admin.
 class AuditadoAdmin(admin.ModelAdmin):
-    """Clase base para guardar automáticamente quién crea o modifica desde el Admin."""
-    readonly_fields = ('creado_por', 'modificado_por', 'fecha_creacion', 'fecha_actualizacion')
+    readonly_fields = ('creado_por', 'modificado_por', 'fecha_creacion', 'fecha_actualizacion',)
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -73,37 +42,62 @@ class AuditadoAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+# Registro del modelo Usuario con campos adicionales en el panel de administración
+@admin.register(Usuario)
+class CustomUserAdmin(UserAdmin):
+    model = Usuario
+    list_display = ('username', 'numero_empleado', 'first_name', 'last_name', 'rol', 'telefono', 'is_active', 'is_staff',)
+    list_filter = ('rol', 'is_active', 'is_staff',)
+    search_fields = ('username', 'first_name', 'last_name', 'numero_empleado', 'email',)
+
+    # Campos adicionales al EDITAR un usuario existente
+    fieldsets = UserAdmin.fieldsets + (
+        ('Datos Laborales y Rol', {
+            'fields': ('rol', 'numero_empleado', 'telefono'),
+        }),
+    )
+
+    # Campos adicionales al CREAR un usuario nuevo
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ('Datos Laborales y Rol', {
+            'fields': ('first_name', 'last_name', 'email', 'rol', 'numero_empleado', 'telefono', 'is_active'),
+        }),
+    )
 
 
-
+# 
 class DetalleKitInline(admin.TabularInline):
     model = DetalleKit
     extra = 1
 
 
+#
 @admin.register(Kit)
 class KitAdmin(AuditadoAdmin):
-    list_display = ('nombre', 'activo', 'fecha_creacion')
+    list_display = ('nombre', 'descripcion', 'fecha_creacion', 'activo',)
     inlines = [DetalleKitInline]
 
 
+#
 @admin.register(Insumo)
 class InsumoAdmin(AuditadoAdmin):
-    list_display = ('nombre', 'categoria', 'tipo_control', 'precio_referencia', 'stock_minimo', 'activo')
+    list_display = ('nombre', 'categoria', 'tipo_control', 'precio_referencia', 'stock_minimo', 'activo',)
     list_filter = ('categoria', 'tipo_control', 'activo')
     search_fields = ('nombre',)
 
 
+#
 @admin.register(ItemUnico)
 class ItemUnicoAdmin(AuditadoAdmin):
-    list_display = ('numero_serie', 'insumo', 'estado_fisico', 'estatus_ubicacion', 'fecha_compra')
-    list_filter = ('estatus_ubicacion', 'estado_fisico', 'insumo')
-    search_fields = ('numero_serie', 'insumo__nombre')
+    list_display = ('insumo', 'numero_serie', 'estado_fisico', 'estatus_ubicacion', 'costo_compra', 'fecha_compra',)
+    list_filter = ('estatus_ubicacion', 'estado_fisico', 'insumo',)
+    search_fields = ('numero_serie', 'insumo__nombre',)
 
 
+#
 @admin.register(StockConsumible)
 class StockConsumibleAdmin(AuditadoAdmin):
-    list_display = ('insumo', 'cantidad_disponible', 'precio_ultima_compra', 'fecha_ultima_compra')
+    list_display = ('insumo', 'cantidad_disponible', 'precio_ultima_compra', 'fecha_ultima_compra',)
     search_fields = ('insumo__nombre',)
 
 
@@ -134,9 +128,9 @@ class AdeudoTrabajadorAdmin(AuditadoAdmin):
     search_fields = ('trabajador__username', 'insumo__nombre')
 
 
+# Bitácora inmutable: solo lectura en el panel de administración
 @admin.register(HistorialMovimientoLog)
 class HistorialMovimientoLogAdmin(admin.ModelAdmin):
-    """Bitácora inmutable: solo lectura en el panel de administración."""
     list_display = ('fecha_hora', 'tipo_accion', 'insumo', 'cantidad', 'almacenista', 'usuario_origen', 'usuario_destino')
     list_filter = ('tipo_accion', 'fecha_hora')
     search_fields = ('insumo__nombre', 'detalle', 'tokens_utilizados')
