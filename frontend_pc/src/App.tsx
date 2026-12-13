@@ -27,14 +27,14 @@ import "@refinedev/antd/dist/reset.css";
 import { authProvider } from "./providers/authProvider";
 import { dataProvider } from "./providers/dataProvider";
 import { Login } from "./pages/Login";
+import { InsumosList } from "./pages/InsumosList";
+import { KitsList } from "./pages/KitsList";
+import { ItemsUnicosList } from "./pages/ItemsUnicosList";
+import { OrdenesList } from "./pages/OrdenesList";
+import { UsuariosList } from "./pages/UsuariosList";
+import { AdeudosList } from "./pages/AdeudosList";
+import { HistorialList } from "./pages/HistorialList";
 
-// Placeholder temporal mientras construimos cada módulo
-const ModuloEnConstruccion = ({ titulo }: { titulo: string }) => (
-  <div style={{ padding: 24, background: "#fff", borderRadius: 8 }}>
-    <h2>{titulo}</h2>
-    <p>Módulo listo para conectar.</p>
-  </div>
-);
 
 export default function App() {
   return (
@@ -111,13 +111,13 @@ export default function App() {
                 }
               >
                 <Route index element={<NavigateToResource resource="oficina/insumos" />} />
-                <Route path="/insumos" element={<ModuloEnConstruccion titulo="Catálogo de Insumos" />} />
-                <Route path="/kits" element={<ModuloEnConstruccion titulo="Constructor de Kits" />} />
-                <Route path="/series" element={<ModuloEnConstruccion titulo="Activos y Series" />} />
-                <Route path="/ordenes" element={<ModuloEnConstruccion titulo="Órdenes y Solicitudes" />} />
-                <Route path="/usuarios" element={<ModuloEnConstruccion titulo="Personal y Roles" />} />
-                <Route path="/adeudos" element={<ModuloEnConstruccion titulo="Control de Adeudos" />} />
-                <Route path="/historial" element={<ModuloEnConstruccion titulo="Bitácora de Auditoría" />} />
+                <Route path="/insumos" element={<InsumosList />} />
+                <Route path="/kits" element={<KitsList />} />
+                <Route path="/series" element={<ItemsUnicosList />} />
+                <Route path="/ordenes" element={<OrdenesList />} />
+                <Route path="/usuarios" element={<UsuariosList />} />
+                <Route path="/adeudos" element={<AdeudosList />} />
+                <Route path="/historial" element={<HistorialList />} />
                 <Route path="*" element={<ErrorComponent />} />
               </Route>
 

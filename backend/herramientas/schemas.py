@@ -137,6 +137,7 @@ class AdeudoOut(Schema):
     costo_herramienta: Decimal
     estatus_pago: str
     fecha_incidente: datetime
+    trabajador_nombre: str
 
     @staticmethod
     def resolve_insumo_nombre(obj):
@@ -145,6 +146,10 @@ class AdeudoOut(Schema):
     @staticmethod
     def resolve_numero_serie(obj):
         return obj.item_unico.numero_serie if obj.item_unico else None
+
+    @staticmethod 
+    def resolve_trabajador_nombre(obj): 
+        return obj.trabajador.get_full_name() or obj.trabajador.username
 
 
 class ErrorOut(Schema):
