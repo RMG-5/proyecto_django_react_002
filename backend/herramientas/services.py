@@ -1,33 +1,33 @@
 import secrets
 from datetime import timedelta
+
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-from django.core.exceptions import ValidationError
 
 from .models import (
-    Usuario,
-    Insumo,
-    DetalleKit,
-    ItemUnico,
-    StockConsumible,
-    OrdenMovimiento,
-    DetalleOrdenMovimiento,
-    ResguardoActual,
     AdeudoTrabajador,
+    DetalleKit,
+    DetalleOrdenMovimiento,
     HistorialMovimientoLog,
+    Insumo,
+    ItemUnico,
+    OrdenMovimiento,
+    ResguardoActual,
+    StockConsumible,
+    Usuario,
 )
 
 
-# Genera un código numérico aleatorio criptográficamente seguro de 6 dígitos
 def _generar_codigo_6_digitos() -> str:
     return f"{secrets.randbelow(1000000):06d}"
 
+
 # ==============================================================================
-# 1. CREACIÓN DE ÓRDENES (CON DESGLOSE Y AGRUPACIÓN AUTOMÁTICA DE KITS)
+# 1. CREACIÓN Y CANCELACIÓN DE ÓRDENES
 # ==============================================================================
 
-# Crea una orden de entrega, devolución o traspaso. 
-# Desglosa Kits y agrupa consumibles repetidos en un solo renglón.
+
 @transaction.atomic
 def crear_orden_movimiento(
     *,
@@ -49,17 +49,29 @@ def crear_orden_movimiento(
         OrdenMovimiento.TipoMovimiento.REEMPLAZO_ROTURA,
     ]:
         if not trabajador_destino or not trabajador_destino.is_active:
-            raise ValidationError("Se requiere un trabajador destino activo para una entrega o reemplazo.")
+            raise ValidationError(
+                "Se requiere un trabajador destino activo para una entrega o reemplazo."
+            )
 
     elif tipo_movimiento == OrdenMovimiento.TipoMovimiento.DEVOLUCION:
         if not trabajador_origen:
-            raise ValidationError("Una orden de devolución requiere un trabajador origen.")
+            raise ValidationError(
+                "Una orden de devolución requiere un trabajador origen."
+            )
 
     elif tipo_movimiento == OrdenMovimiento.TipoMovimiento.TRASPASO:
-        if not trabajador_origen or not trabajador_destino or not trabajador_destino.is_active:
-            raise ValidationError("Un traspaso requiere trabajador origen y trabajador destino activo.")
+        if (
+            not trabajador_origen
+            or not trabajador_destino
+            or not trabajador_destino.is_active
+        ):
+            raise ValidationError(
+                "Un traspaso requiere trabajador origen y trabajador destino activo."
+            )
         if trabajador_origen.id == trabajador_destino.id:
-            raise ValidationError("El trabajador origen y destino no pueden ser la misma persona.")
+            raise ValidationError(
+                "El trabajador origen y destino no pueden ser la misma persona."
+            )
 
     estatus_inicial = (
         OrdenMovimiento.EstatusOrden.APROBADA
@@ -77,74 +89,124 @@ def crear_orden_movimiento(
         motivo=motivo,
     )
 
-    # Acumulador para agrupar cantidades de consumibles: {insumo_id: cantidad}
+    detalles_a_crear = []
     renglones_consumibles = {}
 
     # 1. Procesar Kits seleccionados y desglosarlos
     if kits_ids:
-        detalles_kit = DetalleKit.objects.filter(kit_id__in=kits_ids).select_related("insumo")
+        detalles_kit = DetalleKit.objects.filter(kit_id__in=kits_ids).select_related(
+            "insumo"
+        )
         for dk in detalles_kit:
             if dk.insumo.tipo_control == Insumo.TipoControl.SERIE:
                 for _ in range(dk.cantidad):
-                    DetalleOrdenMovimiento.objects.create(
-                        orden=orden,
-                        insumo=dk.insumo,
-                        item_unico=None,
-                        cantidad=1,
+                    detalles_a_crear.append(
+                        DetalleOrdenMovimiento(
+                            orden=orden,
+                            insumo=dk.insumo,
+                            item_unico=None,
+                            cantidad=1,
+                        )
                     )
             else:
                 renglones_consumibles[dk.insumo.id] = (
                     renglones_consumibles.get(dk.insumo.id, 0) + dk.cantidad
                 )
 
-    # 2. Procesar insumos individuales
+    # 2. Procesar insumos individuales (una sola consulta con in_bulk)
+    insumos_ids = [item["insumo_id"] for item in items_solicitados]
+    insumos_map = Insumo.objects.in_bulk(insumos_ids)
+
     for item in items_solicitados:
-        insumo = Insumo.objects.get(id=item["insumo_id"])
+        insumo = insumos_map.get(item["insumo_id"])
+        if not insumo:
+            raise ValidationError(f"El insumo ID {item['insumo_id']} no existe.")
+
         item_unico_id = item.get("item_unico_id")
         cantidad = item.get("cantidad", 1)
 
         if insumo.tipo_control == Insumo.TipoControl.SERIE:
             if item_unico_id:
-                DetalleOrdenMovimiento.objects.create(
-                    orden=orden,
-                    insumo=insumo,
-                    item_unico_id=item_unico_id,
-                    cantidad=1,
+                detalles_a_crear.append(
+                    DetalleOrdenMovimiento(
+                        orden=orden,
+                        insumo=insumo,
+                        item_unico_id=item_unico_id,
+                        cantidad=1,
+                    )
                 )
             else:
                 for _ in range(cantidad):
-                    DetalleOrdenMovimiento.objects.create(
-                        orden=orden,
-                        insumo=insumo,
-                        item_unico=None,
-                        cantidad=1,
+                    detalles_a_crear.append(
+                        DetalleOrdenMovimiento(
+                            orden=orden,
+                            insumo=insumo,
+                            item_unico=None,
+                            cantidad=1,
+                        )
                     )
         else:
             renglones_consumibles[insumo.id] = (
                 renglones_consumibles.get(insumo.id, 0) + cantidad
             )
 
-    # 3. Guardar los consumibles agrupados
+    # 3. Agregar consumibles agrupados a la lista
     for insumo_id, total_cantidad in renglones_consumibles.items():
-        DetalleOrdenMovimiento.objects.create(
-            orden=orden,
-            insumo_id=insumo_id,
-            item_unico=None,
-            cantidad=total_cantidad,
+        detalles_a_crear.append(
+            DetalleOrdenMovimiento(
+                orden=orden,
+                insumo_id=insumo_id,
+                item_unico=None,
+                cantidad=total_cantidad,
+            )
         )
 
-    # Evitar órdenes vacías
-    if not orden.detalles.exists():
-        raise ValidationError("La orden no puede crearse vacía; agrega al menos un insumo o kit.")
+    if not detalles_a_crear:
+        raise ValidationError(
+            "La orden no puede crearse vacía; agrega al menos un insumo o kit."
+        )
 
+    DetalleOrdenMovimiento.objects.bulk_create(detalles_a_crear)
+    return orden
+
+
+@transaction.atomic
+def cancelar_orden_movimiento(
+    *, orden_id: int, usuario: Usuario, motivo_cancelacion: str = ""
+) -> OrdenMovimiento:
+    orden = OrdenMovimiento.objects.select_for_update().get(id=orden_id)
+
+    if orden.estatus not in [
+        OrdenMovimiento.EstatusOrden.PENDIENTE,
+        OrdenMovimiento.EstatusOrden.APROBADA,
+    ]:
+        raise ValidationError(
+            f"No se puede cancelar una orden en estado '{orden.get_estatus_display()}'."
+        )
+
+    es_admin = usuario.rol == Usuario.Rol.ADMINISTRADOR or usuario.is_superuser
+    es_creador = orden.creado_por_id == usuario.id
+
+    if not es_admin and not es_creador:
+        raise ValidationError(
+            "Solo el creador de la orden o un administrador puede cancelarla."
+        )
+
+    orden.estatus = OrdenMovimiento.EstatusOrden.CANCELADA
+    nota = f"Cancelada por {usuario.get_full_name() or usuario.username}"
+    if motivo_cancelacion.strip():
+        nota += f": {motivo_cancelacion.strip()}"
+    orden.motivo = f"{orden.motivo} | {nota}".strip(" |")
+    orden.modificado_por = usuario
+    orden.save()
     return orden
 
 
 # ==============================================================================
-# 2. GENERACIÓN DE TOKENS TEMPORALES
+# 2. GENERACIÓN Y VALIDACIÓN DE TOKENS TEMPORALES
 # ==============================================================================
 
-# Genera o renueva los códigos de 6 dígitos necesarios según el tipo de orden
+
 @transaction.atomic
 def generar_tokens_orden(orden_id: int, minutos_validez: int = 10) -> OrdenMovimiento:
     orden = OrdenMovimiento.objects.select_for_update().get(id=orden_id)
@@ -154,7 +216,6 @@ def generar_tokens_orden(orden_id: int, minutos_validez: int = 10) -> OrdenMovim
 
     expiracion = timezone.now() + timedelta(minutes=minutos_validez)
 
-    # Devolución y Traspaso requieren token del trabajador que entrega (Origen)
     if orden.tipo_movimiento in [
         OrdenMovimiento.TipoMovimiento.DEVOLUCION,
         OrdenMovimiento.TipoMovimiento.TRASPASO,
@@ -163,7 +224,6 @@ def generar_tokens_orden(orden_id: int, minutos_validez: int = 10) -> OrdenMovim
             orden.token_origen = _generar_codigo_6_digitos()
             orden.token_origen_expira = expiracion
 
-    # Entrega, Reemplazo y Traspaso requieren token del trabajador que recibe (Destino)
     if orden.tipo_movimiento in [
         OrdenMovimiento.TipoMovimiento.ENTREGA,
         OrdenMovimiento.TipoMovimiento.REEMPLAZO_ROTURA,
@@ -177,47 +237,66 @@ def generar_tokens_orden(orden_id: int, minutos_validez: int = 10) -> OrdenMovim
     return orden
 
 
-# ==============================================================================
-# 3. VALIDACIÓN DE TOKENS Y DISPARO DEL MOVIMIENTO
-# ==============================================================================
-
-# Valida el token dictado/escaneado por el almacenista.
-# Si todos los tokens requeridos ya están validados, ejecuta el movimiento físico
 @transaction.atomic
 def validar_token_y_procesar_orden(
     *,
     orden_id: int,
     almacenista: Usuario,
-    rol_firmante: str,  # 'ORIGEN' o 'DESTINO'
+    rol_firmante: str,
     codigo_ingresado: str,
-    series_asignadas: dict[int, int] = None,  # {detalle_orden_id: item_unico_id}
+    series_asignadas: dict[int, int] = None,
 ) -> OrdenMovimiento:
     series_asignadas = series_asignadas or {}
     orden = OrdenMovimiento.objects.select_for_update().get(id=orden_id)
     ahora = timezone.now()
 
     if orden.estatus != OrdenMovimiento.EstatusOrden.APROBADA:
-        raise ValidationError(f"La orden no está lista para procesarse (Estatus: {orden.estatus}).")
+        raise ValidationError(
+            f"La orden no está lista para procesarse (Estatus: {orden.estatus})."
+        )
 
-    # Vincular números de serie escaneados en campo antes de validar
-    for detalle_id, item_unico_id in series_asignadas.items():
-        detalle = DetalleOrdenMovimiento.objects.get(id=detalle_id, orden=orden)
-        detalle.item_unico_id = item_unico_id
-        detalle.save()
+    # Validar que no vengan series duplicadas en la misma asignación
+    ids_series = list(series_asignadas.values())
+    if len(ids_series) != len(set(ids_series)):
+        raise ValidationError(
+            "No puedes asignar el mismo número de serie a dos renglones distintos."
+        )
+
+    # Vincular y validar pertenencia de cada serie escaneada
+    if series_asignadas:
+        items_map = ItemUnico.objects.in_bulk(ids_series)
+        for detalle_id, item_unico_id in series_asignadas.items():
+            detalle = DetalleOrdenMovimiento.objects.get(
+                id=int(detalle_id), orden=orden
+            )
+            item_unico = items_map.get(int(item_unico_id))
+            if not item_unico:
+                raise ValidationError(f"El ítem seriado ID {item_unico_id} no existe.")
+            if item_unico.insumo_id != detalle.insumo_id:
+                raise ValidationError(
+                    f"La serie '{item_unico.numero_serie}' pertenece a '{item_unico.insumo.nombre}', "
+                    f"pero el renglón requiere '{detalle.insumo.nombre}'."
+                )
+            detalle.item_unico = item_unico
+            detalle.save()
 
     codigo_limpio = codigo_ingresado.strip()
 
     # Validar el token correspondiente
     if rol_firmante == "ORIGEN":
         if not orden.token_origen or orden.token_origen != codigo_limpio:
-            raise ValidationError("El código de confirmación del trabajador que entrega es incorrecto.")
+            raise ValidationError(
+                "El código de confirmación del trabajador que entrega es incorrecto."
+            )
         if orden.token_origen_expira and ahora > orden.token_origen_expira:
             raise ValidationError("El código ha expirado. Genera uno nuevo.")
         orden.token_origen_validado = True
 
     elif rol_firmante == "DESTINO":
         if not orden.token_destino or orden.token_destino != codigo_limpio:
-            raise ValidationError("El código de confirmación del trabajador que recibe es incorrecto.")
+            raise ValidationError(
+                "El código de confirmación del trabajador que recibe es incorrecto."
+            )
         if orden.token_destino_expira and ahora > orden.token_destino_expira:
             raise ValidationError("El código ha expirado. Genera uno nuevo.")
         orden.token_destino_validado = True
@@ -250,10 +329,13 @@ def validar_token_y_procesar_orden(
 # 4. EJECUCIÓN FÍSICA DE INVENTARIO Y BITÁCORA INMUTABLE
 # ==============================================================================
 
+
 # Función interna que mueve stocks, actualiza resguardos y escribe en la bitácora
 def _ejecutar_movimiento_inventario(orden: OrdenMovimiento, almacenista: Usuario):
     detalles = orden.detalles.select_related("insumo", "item_unico").all()
-    tokens_usados = f"Origen:{orden.token_origen or 'N/A'} | Destino:{orden.token_destino or 'N/A'}"
+    tokens_usados = (
+        f"Origen:{orden.token_origen or 'N/A'} | Destino:{orden.token_destino or 'N/A'}"
+    )
 
     for det in detalles:
         insumo = det.insumo
@@ -275,7 +357,9 @@ def _ejecutar_movimiento_inventario(orden: OrdenMovimiento, almacenista: Usuario
             if es_seriado:
                 item = ItemUnico.objects.select_for_update().get(id=det.item_unico.id)
                 if item.estatus_ubicacion != ItemUnico.EstatusUbicacion.EN_ALMACEN:
-                    raise ValidationError(f"El ítem {item.numero_serie} ya no está disponible en almacén.")
+                    raise ValidationError(
+                        f"El ítem {item.numero_serie} ya no está disponible en almacén."
+                    )
                 item.estatus_ubicacion = ItemUnico.EstatusUbicacion.ASIGNADO
                 item.modificado_por = almacenista
                 item.save()
@@ -335,7 +419,9 @@ def _ejecutar_movimiento_inventario(orden: OrdenMovimiento, almacenista: Usuario
                 item.modificado_por = almacenista
                 item.save()
             else:
-                stock, _ = StockConsumible.objects.select_for_update().get_or_create(insumo=insumo)
+                stock, _ = StockConsumible.objects.select_for_update().get_or_create(
+                    insumo=insumo
+                )
                 stock.cantidad_disponible += det.cantidad
                 stock.modificado_por = almacenista
                 stock.save()
@@ -413,11 +499,15 @@ def _cerrar_o_restar_resguardo(
     modificado_por: Usuario,
 ):
     if item_unico:
-        resguardo = ResguardoActual.objects.select_for_update().filter(
-            trabajador=trabajador,
-            item_unico=item_unico,
-            activo=True,
-        ).first()
+        resguardo = (
+            ResguardoActual.objects.select_for_update()
+            .filter(
+                trabajador=trabajador,
+                item_unico=item_unico,
+                activo=True,
+            )
+            .first()
+        )
 
         if not resguardo:
             raise ValidationError(
@@ -429,12 +519,16 @@ def _cerrar_o_restar_resguardo(
         resguardo.modificado_por = modificado_por
         resguardo.save()
     else:
-        resguardos = ResguardoActual.objects.select_for_update().filter(
-            trabajador=trabajador,
-            insumo=insumo,
-            item_unico=None,
-            activo=True,
-        ).order_by("fecha_entrega")
+        resguardos = (
+            ResguardoActual.objects.select_for_update()
+            .filter(
+                trabajador=trabajador,
+                insumo=insumo,
+                item_unico=None,
+                activo=True,
+            )
+            .order_by("fecha_entrega")
+        )
 
         restante = cantidad
         for res in resguardos:
@@ -462,7 +556,7 @@ def _cerrar_o_restar_resguardo(
 # 5. BAJAS POR EXTRAVÍO, DETERIORO Y BAJA LABORAL DEL TRABAJADOR
 # ==============================================================================
 
-# Cierra el resguardo, da de baja el ítem por extravío y crea el adeudo financiero
+
 @transaction.atomic
 def registrar_perdida_y_adeudo(
     *,
@@ -516,7 +610,6 @@ def registrar_perdida_y_adeudo(
     return adeudo
 
 
-# Da de baja por deterioro la herramienta dañada y libera el resguardo del trabajador
 @transaction.atomic
 def registrar_baja_por_rotura(
     *,
@@ -554,7 +647,7 @@ def registrar_baja_por_rotura(
     )
 
 
-# Desactiva al trabajador (is_active=False) y convierte cualquier 
+# Desactiva al trabajador (is_active=False) y convierte cualquier
 # resguardo no devuelto en baja por pérdida + adeudo automático.
 @transaction.atomic
 def procesar_baja_trabajador(

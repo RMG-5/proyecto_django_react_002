@@ -22,6 +22,7 @@ from .models import (
 from .schemas import (
     UsuarioOut,
     CrearOrdenIn,
+    CancelarOrdenIn,
     OrdenOut,
     TokenGeneradoOut,
     ValidarTokenIn,
@@ -73,9 +74,9 @@ def obtener_perfil_actual(request):
 
 @api.get("/usuarios", response=list[UsuarioOut], tags=["Usuarios"])
 def listar_usuarios(request, rol: Optional[str] = None, solo_activos: bool = True):
-    """Lista usuarios para selectores (ej. elegir trabajador origen/destino en campo)."""
+    """Lista usuarios excluyendo superusuarios técnicos de Django."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
-    qs = Usuario.objects.all()
+    qs = Usuario.objects.filter(is_superuser=False)
     if solo_activos:
         qs = qs.filter(is_active=True)
     if rol:
@@ -155,12 +156,13 @@ def crear_orden(request, payload: CrearOrdenIn):
         return 400, {"detail": e.message}
 
 
-@api.get("/ordenes/pendientes-almacen", response=list[OrdenOut], tags=["Órdenes"])
+@api.get("/ordenes/pendientes-almacen", response=list[OrdenOficinaOut], tags=["Órdenes"])
 def listar_ordenes_almacen(request):
-    """Dashboard del Almacenista: órdenes aprobadas listas para despachar/recibir."""
+    """Dashboard del Almacenista: incluye nombres de origen y destino."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
     return (
         OrdenMovimiento.objects.filter(estatus=OrdenMovimiento.EstatusOrden.APROBADA)
+        .select_related("trabajador_origen", "trabajador_destino", "almacenista")
         .prefetch_related("detalles__insumo", "detalles__item_unico")
         .order_by("-fecha_creacion")
     )
@@ -178,6 +180,22 @@ def aprobar_orden(request, orden_id: int):
     orden.modificado_por = request.auth
     orden.save()
     return 200, orden
+
+
+@api.post("/ordenes/{orden_id}/cancelar", response={200: OrdenOficinaOut, 400: ErrorOut}, tags=["Órdenes"])
+def cancelar_orden(request, orden_id: int, payload: CancelarOrdenIn = None):
+    """Cancela una orden activa si el usuario es su creador o un Administrador."""
+    get_object_or_404(OrdenMovimiento, id=orden_id)
+    motivo = payload.motivo_cancelacion if payload else ""
+    try:
+        orden = services.cancelar_orden_movimiento(
+            orden_id=orden_id,
+            usuario=request.auth,
+            motivo_cancelacion=motivo,
+        )
+        return 200, orden
+    except ValidationError as e:
+        return 400, {"detail": e.message}
 
 
 @api.get("/mis-ordenes", response=list[OrdenOficinaOut], tags=["Órdenes"])
@@ -267,7 +285,7 @@ def generar_token(request, orden_id: int):
         return 400, {"detail": e.message}
 
 
-@api.post("/ordenes/{orden_id}/validar-token", response={200: OrdenOut, 400: ErrorOut}, tags=["Tokens"])
+@api.post("/ordenes/{orden_id}/validar-token", response={200: OrdenOficinaOut, 400: ErrorOut}, tags=["Tokens"])
 def validar_token(request, orden_id: int, payload: ValidarTokenIn):
     """El almacenista captura el PIN dictado/escaneado para cerrar el movimiento."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
@@ -324,15 +342,16 @@ def reportar_perdida(request, payload: ReportarPerdidaIn):
     """Registra la pérdida de una herramienta y activa la alerta roja de adeudo."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
     resguardo = get_object_or_404(ResguardoActual, id=payload.resguardo_id, activo=True)
+    cant_perdida = payload.cantidad if payload.cantidad is not None else resguardo.cantidad
     try:
         adeudo = services.registrar_perdida_y_adeudo(
             trabajador=resguardo.trabajador,
             insumo=resguardo.insumo,
             almacenista=request.auth,
             item_unico=resguardo.item_unico,
-            cantidad=resguardo.cantidad,
+            cantidad=cant_perdida,
             observaciones=payload.observaciones,
-    )
+        )
         return 201, adeudo
     except ValidationError as e:
         return 400, {"detail": e.message}
@@ -351,7 +370,7 @@ def reportar_rotura(request, payload: ReportarRoturaIn):
             item_unico_roto=resguardo.item_unico,
             cantidad=payload.cantidad,
             motivo=payload.motivo,
-    )
+        )
         return 200, {"detail": "Baja por rotura registrada correctamente."}
     except ValidationError as e:
         return 400, {"detail": e.message}

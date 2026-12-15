@@ -36,6 +36,10 @@ class CrearOrdenIn(Schema):
     auto_aprobar: bool = False
 
 
+class CancelarOrdenIn(Schema):
+    motivo_cancelacion: str = ""
+
+
 class DetalleOrdenOut(Schema):
     id: int
     insumo_id: int
@@ -63,6 +67,7 @@ class OrdenOut(Schema):
     folio: str
     tipo_movimiento: str
     estatus: str
+    creado_por_id: Optional[int] = None
     trabajador_origen_id: Optional[int] = None
     trabajador_destino_id: Optional[int] = None
     motivo: str
@@ -90,7 +95,6 @@ class TokenGeneradoOut(Schema):
 class ValidarTokenIn(Schema):
     rol_firmante: str  # 'ORIGEN' o 'DESTINO'
     codigo_ingresado: str
-    # Mapa opcional {detalle_orden_id: item_unico_id} para cuando el almacenista escanea series en campo
     series_asignadas: dict[int, int] = {}
 
 
@@ -99,8 +103,11 @@ class ValidarTokenIn(Schema):
 # ==========================================
 class ResguardoOut(Schema):
     id: int
+    insumo_id: int
     insumo_nombre: str
+    tipo_control: str
     categoria: str
+    item_unico_id: Optional[int] = None
     numero_serie: Optional[str] = None
     cantidad: int
     valor_unitario: Decimal
@@ -109,6 +116,10 @@ class ResguardoOut(Schema):
     @staticmethod
     def resolve_insumo_nombre(obj):
         return obj.insumo.nombre
+
+    @staticmethod
+    def resolve_tipo_control(obj):
+        return obj.insumo.tipo_control
 
     @staticmethod
     def resolve_categoria(obj):
@@ -127,6 +138,7 @@ class ResguardoOut(Schema):
 
 class ReportarPerdidaIn(Schema):
     resguardo_id: int
+    cantidad: Optional[int] = None
     observaciones: str = ""
 
 
@@ -147,8 +159,8 @@ class AdeudoOut(Schema):
     def resolve_numero_serie(obj):
         return obj.item_unico.numero_serie if obj.item_unico else None
 
-    @staticmethod 
-    def resolve_trabajador_nombre(obj): 
+    @staticmethod
+    def resolve_trabajador_nombre(obj):
         return obj.trabajador.get_full_name() or obj.trabajador.username
 
 
@@ -162,8 +174,8 @@ class ErrorOut(Schema):
 class InsumoIn(Schema):
     nombre: str
     descripcion: str = ""
-    categoria: str        # 'EQUIPO DE SEGURIDAD', 'HERRAMIENTA', 'CONSUMIBLE'
-    tipo_control: str     # 'SERIE', 'CANTIDAD'
+    categoria: str
+    tipo_control: str
     precio_referencia: Decimal = Decimal("0.00")
     stock_minimo: int = 5
     activo: bool = True
@@ -182,11 +194,33 @@ class InsumoOut(Schema):
 
     @staticmethod
     def resolve_stock_actual(obj):
-        """Calcula dinámicamente cuánto hay disponible en almacén."""
         if obj.tipo_control == "SERIE":
             return obj.items_unicos.filter(estatus_ubicacion="EN_ALMACEN").count()
         stock = getattr(obj, "stock_consumible", None)
         return stock.cantidad_disponible if stock else 0
+
+
+class StockConsumibleOut(Schema):
+    id: int
+    insumo_id: int
+    insumo_nombre: str
+    categoria: str
+    cantidad_disponible: int
+    stock_minimo: int
+    fecha_ultima_compra: Optional[date] = None
+    precio_ultima_compra: Decimal
+
+    @staticmethod
+    def resolve_insumo_nombre(obj):
+        return obj.insumo.nombre
+
+    @staticmethod
+    def resolve_categoria(obj):
+        return obj.insumo.categoria
+
+    @staticmethod
+    def resolve_stock_minimo(obj):
+        return obj.insumo.stock_minimo
 
 
 class DetalleKitIn(Schema):
@@ -265,10 +299,6 @@ class ReportarRoturaIn(Schema):
     cantidad: int = 1
     motivo: str = ""
 
-
-# ==========================================
-# ESQUEMAS ADICIONALES DE OFICINA
-# ==========================================
 
 class UsuarioAdminOut(Schema):
     id: int
