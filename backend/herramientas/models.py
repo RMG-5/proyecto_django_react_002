@@ -5,10 +5,10 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
-# Validador reutilizable para números telefónicos (10 a 15 dígitos, opcional '+' inicial)
+# Validador reutilizable para números telefónicos
 validador_telefono = RegexValidator(
-    regex=r"^\+?1?\d{10,15}$",
-    message="Ingresa un número de teléfono válido (10 a 15 dígitos, sin espacios ni guiones).",
+    regex=r"^(\+?52)?1?\d{10}$",
+    message="Ingresa un número de teléfono válido (10 dígitos, sin espacios ni guiones).",
 )
 
 
@@ -18,6 +18,8 @@ validador_telefono = RegexValidator(
 
 
 class Usuario(AbstractUser):
+    """Modelo de usuario personalizado que extiende AbstractUser para incluir roles y campos adicionales."""
+
     class Rol(models.TextChoices):
         ADMINISTRADOR = "ADMINISTRADOR", "Administrador (Oficina)"
         ALMACENISTA = "ALMACENISTA", "Almacenista (Campo)"
@@ -62,8 +64,9 @@ class Usuario(AbstractUser):
         return f"{self.get_full_name() or self.username} - {self.get_rol_display()}"
 
 
-# Modelo base abstracto para auditoría en todas las tablas
 class ModeloAuditado(models.Model):
+    """Modelo abstracto que agrega campos de auditoría a otros modelos."""
+
     creado_por = models.ForeignKey(
         Usuario,
         on_delete=models.SET_NULL,
@@ -90,8 +93,9 @@ class ModeloAuditado(models.Model):
 # ==========================================
 
 
-# Modelo para insumos y herramientas controladas por cantidad o por número de serie único
 class Insumo(ModeloAuditado):
+    """Modelo que representa un insumo en el sistema. Puede ser controlado por cantidad o por número de serie único."""
+
     class Categoria(models.TextChoices):
         EQUIPO_SEGURIDAD = "EQUIPO DE SEGURIDAD", "Equipo de Seguridad"
         HERRAMIENTA = "HERRAMIENTA MENOR", "Herramienta Eléctrica / Manual"
@@ -134,8 +138,9 @@ class Insumo(ModeloAuditado):
         return self.nombre
 
 
-# Modelo para agrupar insumos en Kits predefinidos (ej. Kit albañil)
 class Kit(ModeloAuditado):
+    """Modelo que representa un Kit de insumos predefinido."""
+
     nombre = models.CharField(max_length=150, verbose_name="Nombre del Kit")
     descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
     activo = models.BooleanField(default=True)
@@ -148,8 +153,9 @@ class Kit(ModeloAuditado):
         return self.nombre
 
 
-# Modelo para desglosar los Kits en insumos individuales al momento de crear la orden
 class DetalleKit(models.Model):
+    """Modelo que representa la relación entre un Kit y los insumos que lo componen."""
+
     kit = models.ForeignKey(Kit, on_delete=models.CASCADE, related_name="items")
     insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
     cantidad = models.PositiveIntegerField(default=1, verbose_name="Cantidad en el Kit")
@@ -168,8 +174,9 @@ class DetalleKit(models.Model):
 # ==========================================
 
 
-# Modelo para herramientas controladas por Número de Serie único
 class ItemUnico(ModeloAuditado):
+    """Modelo que representa un ítem único de un insumo controlado por número de serie."""
+
     class EstadoFisico(models.TextChoices):
         NUEVO = "NUEVO", "Nuevo"
         BUENO = "BUENO", "Usado - Buen Estado"
@@ -228,8 +235,9 @@ class ItemUnico(ModeloAuditado):
         return f"{self.insumo.nombre} (SN: {self.numero_serie} - {self.get_estatus_ubicacion_display()})"
 
 
-# Modelo para insumos controlados por Cantidad / Volumen.
 class StockConsumible(ModeloAuditado):
+    """Modelo que representa el stock disponible de un insumo consumible."""
+
     insumo = models.OneToOneField(
         Insumo,
         on_delete=models.PROTECT,
@@ -262,8 +270,9 @@ class StockConsumible(ModeloAuditado):
 # ==========================================
 
 
-# Modelo para gestionar las órdenes de movimiento de insumos
 class OrdenMovimiento(ModeloAuditado):
+    """Modelo que representa una orden de movimiento de insumos entre almacén y trabajadores."""
+
     class TipoMovimiento(models.TextChoices):
         ENTREGA = "ENTREGA", "Entrega (Almacén -> Trabajador)"
         DEVOLUCION = "DEVOLUCION", "Devolución (Trabajador -> Almacén)"
@@ -332,28 +341,33 @@ class OrdenMovimiento(ModeloAuditado):
         return f"Orden {self.get_tipo_movimiento_display()} - {self.estatus}"
 
 
-# Modelo para desglosar los Kits en insumos individuales al momento de crear la orden
 class DetalleOrdenMovimiento(models.Model):
+    """Modelo que representa los detalles de cada insumo dentro de una orden de movimiento."""
+
     orden = models.ForeignKey(
         OrdenMovimiento, on_delete=models.CASCADE, related_name="detalles"
     )
     insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
     item_unico = models.ForeignKey(
-        ItemUnico, on_delete=models.PROTECT, null=True, blank=True
-    )  # Se asigna en oficina o cuando el almacenista escanea la serie en campo
+        ItemUnico,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="detalles_asignacion",
+    )  # El ítem NUEVO que sale de almacén
+    item_unico_reemplazado = models.ForeignKey(
+        ItemUnico,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="detalles_reemplazo",
+    )  # El ítem DAÑADO que el trabajador devuelve (solo para REEMPLAZO_ROTURA)
     cantidad = models.PositiveIntegerField(default=1)
 
-    class Meta:
-        verbose_name = "Detalle de Orden"
-        verbose_name_plural = "Detalles de Órdenes"
 
-    def __str__(self):
-        serie = f" (SN: {self.item_unico.numero_serie})" if self.item_unico else ""
-        return f"{self.cantidad}x {self.insumo.nombre}{serie}"
-
-
-# Modelo para manejar lo que el trabajador tiene actualmente bajo su responsabilidad
 class ResguardoActual(ModeloAuditado):
+    """Modelo que representa el resguardo actual de insumos asignados a un trabajador."""
+
     trabajador = models.ForeignKey(
         Usuario, on_delete=models.PROTECT, related_name="resguardos"
     )
@@ -387,8 +401,9 @@ class ResguardoActual(ModeloAuditado):
         return f"{self.trabajador.username} -> {self.insumo.nombre} (x{self.cantidad})"
 
 
-# Modelo para el control financiero de herramientas perdidas o no devueltas en baja
 class AdeudoTrabajador(ModeloAuditado):
+    """Modelo que representa un adeudo pendiente de pago por parte de un trabajador."""
+
     class EstatusPago(models.TextChoices):
         PENDIENTE = "PENDIENTE", "Pendiente de Pago"
         PAGADO = "PAGADO", "Pagado / Saldado"
@@ -421,8 +436,9 @@ class AdeudoTrabajador(ModeloAuditado):
         return f"Adeudo {self.trabajador.username} - ${self.costo_herramienta} ({self.estatus_pago})"
 
 
-# Modelo para guardar un historial del sistema. Nunca se edita ni se borra.
 class HistorialMovimientoLog(models.Model):
+    """Modelo que representa un registro de historial de movimientos y acciones en el sistema."""
+
     fecha_hora = models.DateTimeField(auto_now_add=True)
     orden = models.ForeignKey(
         OrdenMovimiento, on_delete=models.SET_NULL, null=True, blank=True

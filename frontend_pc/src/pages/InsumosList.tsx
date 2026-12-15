@@ -238,7 +238,7 @@ export function InsumosList() {
         {...tableProps}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 12, showSizeChanger: true }}
+        pagination={{ pageSize: 10, showSizeChanger: true }}
       >
         <Table.Column dataIndex="id" title="ID" width={65} />
         <Table.Column

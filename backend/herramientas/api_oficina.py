@@ -3,7 +3,8 @@ from datetime import datetime
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
+from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
@@ -64,7 +65,7 @@ def solo_admin(request):
 
 
 @router.get("/insumos", response=list[InsumoOut])
-def listar_insumos(request, solo_activos: bool = True, categoria: str = None):
+def listar_insumos(request, solo_activos: bool = True, categoria: str | None = None):
     """Lista todos los insumos y herramientas, con opción de filtrar por activos y categoría."""
     qs = (
         Insumo.objects.select_related("stock_consumible")
@@ -195,7 +196,9 @@ def eliminar_kit(request, kit_id: int):
 
 
 @router.get("/items-unicos", response=list[ItemUnicoOut])
-def listar_items_unicos(request, insumo_id: int = None, estatus: str = None):
+def listar_items_unicos(
+    request, insumo_id: int | None = None, estatus: str | None = None
+):
     """Lista todos los items únicos, con opción de filtrar por insumo y estatus."""
     qs = ItemUnico.objects.select_related("insumo").all()
     if insumo_id:
@@ -566,7 +569,7 @@ def _llenar_hoja_inventario(ws) -> tuple[str, list[int]]:
 
 @router.get("/reportes/excel")
 def exportar_reporte_excel(
-    request, tipo: str = "inventario", trabajador_id: int = None
+    request, tipo: str = "inventario", trabajador_id: int | None = None
 ):
     """Genera y descarga un archivo Excel (.xlsx) optimizado en memoria.
     Parámetros:
@@ -604,26 +607,20 @@ def exportar_reporte_excel(
 
 
 # ==============================================================================
-# 6. GESTIÓN DE USUARIOS Y ROLES (DIRECTORIO, ALTA Y EDICIÓN)
+# 6. GESTIÓN DE USUARIOS Y ROLES (DIRECTORIO, ALTA, EDICIÓN Y REACTIVACIÓN)
 # ==============================================================================
-
-
-def _extraer_error_validacion(e: ValidationError) -> str:
-    if hasattr(e, "message_dict"):
-        mensajes = []
-        for errores in e.message_dict.values():
-            mensajes.extend(errores)
-        return " ".join(mensajes)
-    return " ".join(e.messages)
 
 
 @router.get("/usuarios", response=list[UsuarioAdminOut])
 def listar_usuarios_oficina(
-    request, rol: str = None, solo_activos: bool = None, buscar: str = None
+    request,
+    rol: str | None = None,
+    solo_activos: bool | None = None,
+    buscar: str | None = None,
 ):
-    """Directorio de personal excluyendo superusuarios técnicos."""
+    """Directorio completo de personal para la tabla administrativa."""
     solo_admin(request)
-    qs = Usuario.objects.filter(is_superuser=False)
+    qs = Usuario.objects.all()
     if solo_activos is not None:
         qs = qs.filter(is_active=solo_activos)
     if rol:
@@ -640,54 +637,93 @@ def listar_usuarios_oficina(
 
 @router.post("/usuarios", response={201: UsuarioAdminOut, 400: ErrorOut})
 def crear_usuario_oficina(request, payload: UsuarioCreateIn):
-    """Da de alta un nuevo empleado aplicando validadores nativos de Django."""
+    """Da de alta un nuevo trabajador, almacenista o administrador respetando reglas de Django."""
     solo_admin(request)
+    username_limpio = payload.username.strip()
+
+    # 1. Validar formato del username según reglas nativas de Django
+    validador_user = UnicodeUsernameValidator()
+    try:
+        validador_user(username_limpio)
+    except DjangoValidationError as e:
+        return 400, {"detail": f"Nombre de usuario inválido: {', '.join(e.messages)}"}
+
+    if Usuario.objects.filter(username__iexact=username_limpio).exists():
+        return 400, {
+            "detail": f"El nombre de usuario '{username_limpio}' ya está en uso."
+        }
+
+    if (
+        payload.numero_empleado
+        and Usuario.objects.filter(numero_empleado=payload.numero_empleado).exists()
+    ):
+        return 400, {
+            "detail": f"El número de empleado '{payload.numero_empleado}' ya existe."
+        }
+
+    # 2. Instanciar usuario temporal para validar contraseña contra sus propios atributos
     usuario = Usuario(
-        username=payload.username.strip(),
+        username=username_limpio,
         first_name=payload.first_name.strip(),
         last_name=payload.last_name.strip(),
         email=payload.email.strip(),
         rol=payload.rol,
-        telefono=payload.telefono.strip() if payload.telefono else None,
-        numero_empleado=(
-            payload.numero_empleado.strip() if payload.numero_empleado else None
-        ),
+        telefono=payload.telefono,
+        numero_empleado=payload.numero_empleado or None,
         is_active=True,
     )
+
     try:
         validate_password(payload.password, user=usuario)
-        usuario.password = make_password(payload.password)
-        usuario.full_clean()
-        usuario.save()
-        return 201, usuario
-    except ValidationError as e:
-        return 400, {"detail": _extraer_error_validacion(e)}
+    except DjangoValidationError as e:
+        return 400, {"detail": " ".join(e.messages)}
+
+    usuario.password = make_password(payload.password)
+    usuario.save()
+    return 201, usuario
 
 
 @router.patch("/usuarios/{usuario_id}", response={200: UsuarioAdminOut, 400: ErrorOut})
 def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateIn):
-    """Edita datos, cambia rol o restablece la contraseña validando reglas de Django."""
+    """Edita datos, cambia rol o restablece la contraseña validando seguridad."""
     solo_admin(request)
-    usuario = get_object_or_404(Usuario, id=usuario_id, is_superuser=False)
+    usuario = get_object_or_404(Usuario, id=usuario_id)
     datos = payload.dict(exclude_unset=True)
+
+    nuevo_num = datos.get("numero_empleado")
+    if (
+        nuevo_num
+        and Usuario.objects.filter(numero_empleado=nuevo_num)
+        .exclude(id=usuario_id)
+        .exists()
+    ):
+        return 400, {
+            "detail": f"El número de empleado '{nuevo_num}' pertenece a otro usuario."
+        }
+
     nueva_clave = datos.pop("password", None)
     for attr, value in datos.items():
-        if isinstance(value, str):
-            value = (
-                value.strip() or None
-                if attr in ["telefono", "numero_empleado"]
-                else value.strip()
-            )
         setattr(usuario, attr, value)
-    try:
-        if nueva_clave:
-            validate_password(nueva_clave, user=usuario)
-            usuario.password = make_password(nueva_clave)
-        usuario.full_clean()
-        usuario.save()
-        return 200, usuario
-    except ValidationError as e:
-        return 400, {"detail": _extraer_error_validacion(e)}
+
+    if nueva_clave and nueva_clave.strip():
+        try:
+            validate_password(nueva_clave.strip(), user=usuario)
+        except DjangoValidationError as e:
+            return 400, {"detail": " ".join(e.messages)}
+        usuario.password = make_password(nueva_clave.strip())
+
+    usuario.save()
+    return 200, usuario
+
+
+@router.post("/usuarios/{usuario_id}/reactivar", response=UsuarioAdminOut)
+def reactivar_usuario_oficina(request, usuario_id: int):
+    """Reactiva un trabajador previamente dado de baja."""
+    solo_admin(request)
+    usuario = get_object_or_404(Usuario, id=usuario_id)
+    usuario.is_active = True
+    usuario.save()
+    return usuario
 
 
 # ==============================================================================
@@ -696,7 +732,9 @@ def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateI
 
 
 @router.get("/ordenes", response=list[OrdenOficinaOut])
-def listar_todas_ordenes(request, estatus: str = None, tipo_movimiento: str = None):
+def listar_todas_ordenes(
+    request, estatus: str | None = None, tipo_movimiento: str | None = None
+):
     """Bandeja de solicitudes e historial de órdenes para Oficina."""
     solo_admin(request)
     qs = (
@@ -740,9 +778,9 @@ def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
 @router.get("/historial", response=list[HistorialLogOut])
 def consultar_historial_movimientos(
     request,
-    trabajador_id: int = None,
-    insumo_id: int = None,
-    tipo_accion: str = None,
+    trabajador_id: int | None = None,
+    insumo_id: int | None = None,
+    tipo_accion: str | None = None,
 ):
     """Consulta la caja negra del sistema con filtros por empleado, insumo o acción."""
     solo_admin(request)

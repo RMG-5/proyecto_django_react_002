@@ -24,6 +24,8 @@ import {
 
 import "@refinedev/antd/dist/reset.css";
 
+import { ColorModeContextProvider } from "./contexts/color-mode";
+
 import { authProvider } from "./providers/authProvider";
 import { dataProvider } from "./providers/dataProvider";
 import { Login } from "./pages/Login";

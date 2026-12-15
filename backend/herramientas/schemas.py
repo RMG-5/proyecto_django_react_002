@@ -1,35 +1,81 @@
-from datetime import datetime, date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
-from ninja import Schema
+
+from ninja import Field, Schema
 
 
 # ==========================================
 # ESQUEMAS DE AUTENTICACIÓN Y USUARIO
 # ==========================================
 class UsuarioOut(Schema):
+    """Esquema de salida para representar la información de un usuario."""
+
     id: int
     username: str
     first_name: str
     last_name: str
     rol: str
-    numero_empleado: Optional[str] = None
+    numero_empleado: str | None = None
     tiene_adeudos_pendientes: bool
+
+
+class UsuarioAdminOut(Schema):
+    """Esquema de salida para representar la información de un usuario con detalles administrativos."""
+
+    id: int
+    username: str
+    first_name: str
+    last_name: str
+    email: str
+    rol: str
+    telefono: str | None = None
+    numero_empleado: str | None = None
+    is_active: bool
+    tiene_adeudos_pendientes: bool
+
+
+class UsuarioCreateIn(Schema):
+    """Esquema de entrada para crear un nuevo usuario."""
+
+    username: str
+    password: str
+    first_name: str = ""
+    last_name: str = ""
+    email: str = ""
+    rol: str = "TRABAJADOR"  # 'ADMINISTRADOR', 'ALMACENISTA', 'TRABAJADOR'
+    telefono: str | None = None
+    numero_empleado: str | None = None
+
+
+class UsuarioUpdateIn(Schema):
+    """Esquema de entrada para actualizar la información de un usuario existente."""
+
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    rol: str | None = None
+    telefono: str | None = None
+    numero_empleado: str | None = None
+    password: str | None = None  # Opcional: solo si se desea restablecer clave
 
 
 # ==========================================
 # ESQUEMAS DE ÓRDENES Y MOVIMIENTOS
 # ==========================================
 class ItemSolicitadoIn(Schema):
+    """Esquema de entrada para representar un item solicitado en una orden."""
+
     insumo_id: int
     cantidad: int = 1
-    item_unico_id: Optional[int] = None
+    item_unico_id: int | None = None
 
 
 class CrearOrdenIn(Schema):
-    tipo_movimiento: str  # 'ENTREGA', 'DEVOLUCION', 'TRASPASO', 'REEMPLAZO_ROTURA'
-    trabajador_origen_id: Optional[int] = None
-    trabajador_destino_id: Optional[int] = None
+    """Esquema de entrada para crear una nueva orden de movimiento."""
+
+    tipo_movimiento: str
+    trabajador_origen_id: int | None = None
+    trabajador_destino_id: int | None = None
     items_solicitados: list[ItemSolicitadoIn] = []
     kits_ids: list[int] = []
     motivo: str = ""
@@ -37,16 +83,20 @@ class CrearOrdenIn(Schema):
 
 
 class CancelarOrdenIn(Schema):
+    """Esquema de entrada para cancelar una orden de movimiento."""
+
     motivo_cancelacion: str = ""
 
 
 class DetalleOrdenOut(Schema):
+    """Esquema de salida para representar el detalle de un item en una orden."""
+
     id: int
     insumo_id: int
     insumo_nombre: str
     tipo_control: str
-    item_unico_id: Optional[int] = None
-    numero_serie: Optional[str] = None
+    item_unico_id: int | None = None
+    numero_serie: str | None = None
     cantidad: int
 
     @staticmethod
@@ -63,13 +113,15 @@ class DetalleOrdenOut(Schema):
 
 
 class OrdenOut(Schema):
+    """Esquema de salida para representar la información de una orden de movimiento."""
+
     id: int
     folio: str
     tipo_movimiento: str
     estatus: str
-    creado_por_id: Optional[int] = None
-    trabajador_origen_id: Optional[int] = None
-    trabajador_destino_id: Optional[int] = None
+    creado_por_id: int | None = None
+    trabajador_origen_id: int | None = None
+    trabajador_destino_id: int | None = None
     motivo: str
     token_origen_validado: bool
     token_destino_validado: bool
@@ -84,31 +136,41 @@ class OrdenOut(Schema):
 # ==========================================
 # ESQUEMAS DE TOKENS Y VALIDACIÓN EN CAMPO
 # ==========================================
+
+
 class TokenGeneradoOut(Schema):
+    """Esquema de salida para representar la información de un token generado para una orden."""
+
     orden_id: int
-    token_origen: Optional[str] = None
-    token_origen_expira: Optional[datetime] = None
-    token_destino: Optional[str] = None
-    token_destino_expira: Optional[datetime] = None
+    token_origen: str | None = None
+    token_origen_expira: datetime | None = None
+    token_destino: str | None = None
+    token_destino_expira: datetime | None = None
 
 
 class ValidarTokenIn(Schema):
-    rol_firmante: str  # 'ORIGEN' o 'DESTINO'
+    """Esquema de entrada para validar un token en una orden."""
+
+    rol_firmante: str
     codigo_ingresado: str
-    series_asignadas: dict[int, int] = {}
+    series_asignadas: dict[int, int] = Field(default_factory=dict)
 
 
 # ==========================================
 # ESQUEMAS DE RESGUARDO Y ADEUDOS (TRABAJADOR)
 # ==========================================
+
+
 class ResguardoOut(Schema):
+    """Esquema de salida para representar la información de un resguardo de herramientas."""
+
     id: int
     insumo_id: int
     insumo_nombre: str
-    tipo_control: str
     categoria: str
-    item_unico_id: Optional[int] = None
-    numero_serie: Optional[str] = None
+    tipo_control: str
+    item_unico_id: int | None = None
+    numero_serie: str | None = None
     cantidad: int
     valor_unitario: Decimal
     fecha_entrega: datetime
@@ -118,12 +180,12 @@ class ResguardoOut(Schema):
         return obj.insumo.nombre
 
     @staticmethod
-    def resolve_tipo_control(obj):
-        return obj.insumo.tipo_control
-
-    @staticmethod
     def resolve_categoria(obj):
         return obj.insumo.categoria
+
+    @staticmethod
+    def resolve_tipo_control(obj):
+        return obj.insumo.tipo_control
 
     @staticmethod
     def resolve_numero_serie(obj):
@@ -137,15 +199,19 @@ class ResguardoOut(Schema):
 
 
 class ReportarPerdidaIn(Schema):
+    """Esquema de entrada para reportar la pérdida de herramientas en un resguardo."""
+
     resguardo_id: int
-    cantidad: Optional[int] = None
+    cantidad: int | None = None
     observaciones: str = ""
 
 
 class AdeudoOut(Schema):
+    """Esquema de salida para representar la información de un adeudo pendiente de pago."""
+
     id: int
     insumo_nombre: str
-    numero_serie: Optional[str] = None
+    numero_serie: str | None = None
     costo_herramienta: Decimal
     estatus_pago: str
     fecha_incidente: datetime
@@ -164,14 +230,14 @@ class AdeudoOut(Schema):
         return obj.trabajador.get_full_name() or obj.trabajador.username
 
 
-class ErrorOut(Schema):
-    detail: str
-
-
 # ==========================================
 # ESQUEMAS DE CATÁLOGO E INVENTARIO (OFICINA)
 # ==========================================
+
+
 class InsumoIn(Schema):
+    """Esquema de entrada para representar la información de un insumo."""
+
     nombre: str
     descripcion: str = ""
     categoria: str
@@ -182,6 +248,8 @@ class InsumoIn(Schema):
 
 
 class InsumoOut(Schema):
+    """Esquema de salida para representar la información de un insumo."""
+
     id: int
     nombre: str
     descripcion: str
@@ -201,13 +269,15 @@ class InsumoOut(Schema):
 
 
 class StockConsumibleOut(Schema):
+    """Esquema de salida para representar la información del stock de un insumo consumible."""
+
     id: int
     insumo_id: int
     insumo_nombre: str
     categoria: str
     cantidad_disponible: int
     stock_minimo: int
-    fecha_ultima_compra: Optional[date] = None
+    fecha_ultima_compra: date | None = None
     precio_ultima_compra: Decimal
 
     @staticmethod
@@ -224,18 +294,15 @@ class StockConsumibleOut(Schema):
 
 
 class DetalleKitIn(Schema):
+    """Esquema de entrada para representar el detalle de un kit de herramientas."""
+
     insumo_id: int
     cantidad: int = 1
 
 
-class KitIn(Schema):
-    nombre: str
-    descripcion: str = ""
-    activo: bool = True
-    items: list[DetalleKitIn] = []
-
-
 class DetalleKitOut(Schema):
+    """Esquema de salida para representar el detalle de un kit de herramientas."""
+
     id: int
     insumo_id: int
     insumo_nombre: str
@@ -246,7 +313,18 @@ class DetalleKitOut(Schema):
         return obj.insumo.nombre
 
 
+class KitIn(Schema):
+    """Esquema de entrada para representar la información de un kit de herramientas."""
+
+    nombre: str
+    descripcion: str = ""
+    activo: bool = True
+    items: list[DetalleKitIn] = Field(default_factory=list)
+
+
 class KitOut(Schema):
+    """Esquema de salida para representar la información de un kit de herramientas."""
+
     id: int
     nombre: str
     descripcion: str
@@ -255,28 +333,34 @@ class KitOut(Schema):
 
 
 class ItemUnicoIn(Schema):
+    """Esquema de entrada para representar la información de un item único (herramienta con número de serie)."""
+
     insumo_id: int
     numero_serie: str
     estado_fisico: str = "NUEVO"
-    fecha_compra: Optional[date] = None
-    costo_compra: Optional[Decimal] = None
+    fecha_compra: date | None = None
+    costo_compra: Decimal | None = None
 
 
 class ItemUnicoUpdateIn(Schema):
-    estado_fisico: Optional[str] = None
-    estatus_ubicacion: Optional[str] = None
-    costo_compra: Optional[Decimal] = None
+    """Esquema de entrada para actualizar la información de un item único (herramienta con número de serie)."""
+
+    estado_fisico: str | None = None
+    estatus_ubicacion: str | None = None
+    costo_compra: Decimal | None = None
 
 
 class ItemUnicoOut(Schema):
+    """Esquema de salida para representar la información de un item único (herramienta con número de serie)."""
+
     id: int
     insumo_id: int
     insumo_nombre: str
     numero_serie: str
     estado_fisico: str
     estatus_ubicacion: str
-    fecha_compra: Optional[date] = None
-    costo_compra: Optional[Decimal] = None
+    fecha_compra: date | None = None
+    costo_compra: Decimal | None = None
 
     @staticmethod
     def resolve_insumo_nombre(obj):
@@ -284,72 +368,64 @@ class ItemUnicoOut(Schema):
 
 
 class EntradaConsumibleIn(Schema):
+    """Esquema de entrada para registrar la entrada de un insumo consumible al inventario."""
+
     insumo_id: int
     cantidad_sumar: int
-    fecha_ultima_compra: Optional[date] = None
-    precio_ultima_compra: Optional[Decimal] = None
+    fecha_ultima_compra: date | None = None
+    precio_ultima_compra: Decimal | None = None
+
+
+# ==========================================
+# ESQUEMAS DE OPERACIONES DE OFICINA
+# ==========================================
 
 
 class SaldarAdeudoIn(Schema):
+    """Esquema de entrada para saldar un adeudo pendiente de pago."""
+
     observaciones: str = "Pagado en oficina"
 
 
 class ReportarRoturaIn(Schema):
+    """Esquema de entrada para reportar la rotura de un item único."""
+
     resguardo_id: int
     cantidad: int = 1
     motivo: str = ""
 
 
-class UsuarioAdminOut(Schema):
-    id: int
-    username: str
-    first_name: str
-    last_name: str
-    email: str
-    rol: str
-    telefono: Optional[str] = None
-    numero_empleado: Optional[str] = None
-    is_active: bool
-    tiene_adeudos_pendientes: bool
-
-
-class UsuarioCreateIn(Schema):
-    username: str
-    password: str
-    first_name: str = ""
-    last_name: str = ""
-    email: str = ""
-    rol: str = "TRABAJADOR"  # 'ADMINISTRADOR', 'ALMACENISTA', 'TRABAJADOR'
-    telefono: Optional[str] = None
-    numero_empleado: Optional[str] = None
-
-
-class UsuarioUpdateIn(Schema):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    email: Optional[str] = None
-    rol: Optional[str] = None
-    telefono: Optional[str] = None
-    numero_empleado: Optional[str] = None
-    password: Optional[str] = None  # Opcional: solo si se desea restablecer clave
-
-
 class OrdenOficinaOut(OrdenOut):
-    trabajador_origen_nombre: Optional[str] = None
-    trabajador_destino_nombre: Optional[str] = None
-    almacenista_nombre: Optional[str] = None
-    foto_evidencia: Optional[str] = None
+    """Esquema de salida para representar la información de una orden de movimiento en oficina."""
+
+    creado_por_id: int | None = None
+    creado_por_nombre: str | None = None
+    trabajador_origen_nombre: str | None = None
+    trabajador_destino_nombre: str | None = None
+    almacenista_nombre: str | None = None
+    foto_evidencia: str | None = None
+
+    @staticmethod
+    def resolve_creado_por_nombre(obj):
+        if obj.creado_por:
+            return obj.creado_por.get_full_name() or obj.creado_por.username
+        return None
 
     @staticmethod
     def resolve_trabajador_origen_nombre(obj):
         if obj.trabajador_origen:
-            return obj.trabajador_origen.get_full_name() or obj.trabajador_origen.username
+            return (
+                obj.trabajador_origen.get_full_name() or obj.trabajador_origen.username
+            )
         return None
 
     @staticmethod
     def resolve_trabajador_destino_nombre(obj):
         if obj.trabajador_destino:
-            return obj.trabajador_destino.get_full_name() or obj.trabajador_destino.username
+            return (
+                obj.trabajador_destino.get_full_name()
+                or obj.trabajador_destino.username
+            )
         return None
 
     @staticmethod
@@ -364,19 +440,28 @@ class OrdenOficinaOut(OrdenOut):
 
 
 class RechazarOrdenIn(Schema):
+    """Esquema de entrada para rechazar una orden de movimiento."""
+
     motivo_rechazo: str
 
 
+# ==========================================
+# ESQUEMAS DE HISTORIAL DE MOVIMIENTOS
+# ==========================================
+
+
 class HistorialLogOut(Schema):
+    """Esquema de salida para representar un registro en el historial de movimientos."""
+
     id: int
     fecha_hora: datetime
     tipo_accion: str
     insumo_nombre: str
-    numero_serie: Optional[str] = None
+    numero_serie: str | None = None
     cantidad: int
     almacenista_nombre: str
-    usuario_origen_nombre: Optional[str] = None
-    usuario_destino_nombre: Optional[str] = None
+    usuario_origen_nombre: str | None = None
+    usuario_destino_nombre: str | None = None
     detalle: str
     tokens_utilizados: str
 
@@ -403,3 +488,9 @@ class HistorialLogOut(Schema):
         if obj.usuario_destino:
             return obj.usuario_destino.get_full_name() or obj.usuario_destino.username
         return None
+
+
+class ErrorOut(Schema):
+    """Esquema de salida para representar un error en la API."""
+
+    detail: str
