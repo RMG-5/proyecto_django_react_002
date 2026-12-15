@@ -313,7 +313,7 @@ def validar_token_y_procesar_orden(
 
     # Vincular y validar pertenencia de cada serie escaneada
     if series_asignadas:
-        detalles_ids = [int(k) for k in series_asignadas.keys()]
+        detalles_ids = [int(k) for k in series_asignadas]
         detalles_map = DetalleOrdenMovimiento.objects.select_related("insumo").in_bulk(
             detalles_ids
         )

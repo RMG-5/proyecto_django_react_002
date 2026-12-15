@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
-  Wrench,
   QrCode,
   PackageCheck,
   Inbox,
@@ -38,7 +37,7 @@ interface DetalleOrden {
 interface OrdenMovil {
   id: number;
   tipo_movimiento: string;
-  estatus: "PENDIENTE" | "APROBADA" | "COMPLETADA" | "RECHAZADA";
+  estatus: "PENDIENTE" | "APROBADA" | "COMPLETADA" | "RECHAZADA" | "CANCELADA";
   motivo: string;
   fecha_creacion: string;
   detalles: DetalleOrden[];
@@ -163,6 +162,18 @@ export function VistaTrabajador() {
       );
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const cancelarSolicitud = async (ordenId: number) => {
+    if (!window.confirm(`¿Deseas cancelar tu solicitud #${ordenId}?`)) return;
+    try {
+      await api.post(`/ordenes/${ordenId}/cancelar`, {
+        motivo_cancelacion: "Cancelada por el trabajador",
+      });
+      await cargarDatos();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || "No se pudo cancelar la solicitud.");
     }
   };
 
@@ -365,12 +376,22 @@ export function VistaTrabajador() {
                     <span className="text-xs font-bold text-slate-500">
                       #{sol.id} • {sol.tipo_movimiento.replace("_", " ")}
                     </span>
-                    <span
-                      className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.color}`}
-                    >
-                      {badge.icon}
-                      {badge.texto}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.color}`}
+                      >
+                        {badge.icon}
+                        {badge.texto}
+                      </span>
+                      {sol.estatus === "PENDIENTE" && (
+                        <button
+                          onClick={() => cancelarSolicitud(sol.id)}
+                          className="rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <p className="mt-2 text-sm font-semibold text-slate-800">
@@ -435,7 +456,7 @@ export function VistaTrabajador() {
                   onChange={(e) => setTipoTramite(e.target.value as any)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm font-medium outline-none focus:border-blue-600"
                 >
-                  <option value="SOLICITUD_NUEVA">
+                  <option value="ENTREGA">
                     Solicitar Material / Herramienta Nueva
                   </option>
                   <option value="REEMPLAZO_ROTURA">

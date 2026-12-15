@@ -76,8 +76,8 @@ class CrearOrdenIn(Schema):
     tipo_movimiento: str
     trabajador_origen_id: int | None = None
     trabajador_destino_id: int | None = None
-    items_solicitados: list[ItemSolicitadoIn] = []
-    kits_ids: list[int] = []
+    items_solicitados: list[ItemSolicitadoIn] = Field(default_factory=list)
+    kits_ids: list[int] = Field(default_factory=list)
     motivo: str = ""
     auto_aprobar: bool = False
 

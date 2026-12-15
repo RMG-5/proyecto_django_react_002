@@ -9,8 +9,11 @@ import {
   ArrowLeftRight,
   X,
   RefreshCw,
+  Trash2,
+  Plus,
 } from "lucide-react";
 import api from "../api/axios";
+import { useAuthStore } from "../store/authStore";
 import { EscanerQR } from "../components/EscanerQR";
 
 interface DetalleOrden {
@@ -25,6 +28,7 @@ interface DetalleOrden {
 
 interface Orden {
   id: number;
+  creado_por_id: number | null;
   tipo_movimiento: string;
   estatus: string;
   trabajador_origen_nombre: string | null;
@@ -51,33 +55,56 @@ interface Trabajador {
 
 interface ResguardoTrabajador {
   id: number;
-  insumo_id?: number;
+  insumo_id: number;
   insumo_nombre: string;
+  tipo_control: "SERIE" | "CANTIDAD";
+  item_unico_id: number | null;
+  numero_serie: string | null;
+  cantidad: number;
+}
+
+interface ItemTraspaso {
+  resguardo_id: number;
+  insumo_id: number;
+  insumo_nombre: string;
+  tipo_control: "SERIE" | "CANTIDAD";
+  item_unico_id: number | null;
   numero_serie: string | null;
   cantidad: number;
 }
 
 export function VistaAlmacenista() {
+  const { usuario } = useAuthStore();
   const [ordenes, setOrdenes] = useState<Orden[]>([]);
-  const [itemsDisponibles, setItemsDisponibles] = useState<ItemDisponible[]>([]);
+  const [itemsDisponibles, setItemsDisponibles] = useState<ItemDisponible[]>(
+    [],
+  );
   const [cargando, setCargando] = useState(true);
 
-  // Estados para Modal de Validación (QR / PIN + Series)
+  // Estados Modal Validación (QR / PIN + Series)
   const [ordenActiva, setOrdenActiva] = useState<Orden | null>(null);
-  const [rolFirmante, setRolFirmante] = useState<"ORIGEN" | "DESTINO">("DESTINO");
+  const [rolFirmante, setRolFirmante] = useState<"ORIGEN" | "DESTINO">(
+    "DESTINO",
+  );
   const [modoCaptura, setModoCaptura] = useState<"PIN" | "QR">("PIN");
   const [codigo, setCodigo] = useState("");
-  const [seriesSeleccionadas, setSeriesSeleccionadas] = useState<Record<number, number>>({});
+  const [seriesSeleccionadas, setSeriesSeleccionadas] = useState<
+    Record<number, number>
+  >({});
   const [mensajeError, setMensajeError] = useState("");
   const [procesando, setProcesando] = useState(false);
 
-  // Estados para Modal de Traspaso Rápido en Campo
+  // Estados Modal Traspaso Directo Múltiple
   const [modalTraspaso, setModalTraspaso] = useState(false);
   const [trabajadores, setTrabajadores] = useState<Trabajador[]>([]);
   const [origenId, setOrigenId] = useState<string>("");
   const [destinoId, setDestinoId] = useState<string>("");
-  const [resguardoOrigen, setResguardoOrigen] = useState<ResguardoTrabajador[]>([]);
-  const [resguardoSeleccionadoId, setResguardoSeleccionadoId] = useState<string>("");
+  const [resguardoOrigen, setResguardoOrigen] = useState<ResguardoTrabajador[]>(
+    [],
+  );
+  const [resguardoActualId, setResguardoActualId] = useState<string>("");
+  const [cantidadActual, setCantidadActual] = useState<number>(1);
+  const [carritoTraspaso, setCarritoTraspaso] = useState<ItemTraspaso[]>([]);
   const [errorTraspaso, setErrorTraspaso] = useState("");
 
   const cargarDatos = useCallback(async () => {
@@ -100,6 +127,19 @@ export function VistaAlmacenista() {
     cargarDatos();
   }, [cargarDatos]);
 
+  const cancelarOrdenAlmacen = async (ordenId: number) => {
+    if (!window.confirm(`¿Seguro que deseas cancelar la Orden #${ordenId}?`))
+      return;
+    try {
+      await api.post(`/ordenes/${ordenId}/cancelar`, {
+        motivo_cancelacion: "Cancelada por almacenista en ventanilla",
+      });
+      await cargarDatos();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || "No se pudo cancelar la orden.");
+    }
+  };
+
   const abrirValidacion = (orden: Orden) => {
     setOrdenActiva(orden);
     setCodigo("");
@@ -120,13 +160,17 @@ export function VistaAlmacenista() {
   const enviarValidacion = async (codigoAValidar: string) => {
     if (!ordenActiva || codigoAValidar.length !== 6) return;
 
-    // Verificar si faltan series por elegir en entregas
     if (["ENTREGA", "REEMPLAZO_ROTURA"].includes(ordenActiva.tipo_movimiento)) {
       const faltantes = ordenActiva.detalles.filter(
-        (d) => d.tipo_control === "SERIE" && !d.item_unico_id && !seriesSeleccionadas[d.id]
+        (d) =>
+          d.tipo_control === "SERIE" &&
+          !d.item_unico_id &&
+          !seriesSeleccionadas[d.id],
       );
       if (faltantes.length > 0) {
-        setMensajeError(`Selecciona el número de serie para: ${faltantes[0].insumo_nombre}`);
+        setMensajeError(
+          `Selecciona el número de serie para: ${faltantes[0].insumo_nombre}`,
+        );
         return;
       }
     }
@@ -140,10 +184,9 @@ export function VistaAlmacenista() {
           rol_firmante: rolFirmante,
           codigo_ingresado: codigoAValidar,
           series_asignadas: seriesSeleccionadas,
-        }
+        },
       );
 
-      // Si es traspaso y falta la segunda firma (DESTINO), pasamos directo al paso 2
       if (
         ordenActualizada.tipo_movimiento === "TRASPASO" &&
         ordenActualizada.estatus === "APROBADA" &&
@@ -153,24 +196,28 @@ export function VistaAlmacenista() {
         setRolFirmante("DESTINO");
         setCodigo("");
         setModoCaptura("PIN");
+        await cargarDatos();
       } else {
         setOrdenActiva(null);
         await cargarDatos();
       }
     } catch (err: any) {
-      setMensajeError(err.response?.data?.detail || "Código inválido o expirado");
+      setMensajeError(
+        err.response?.data?.detail || "Código inválido o expirado",
+      );
     } finally {
       setProcesando(false);
     }
   };
 
-  // Lógica de Traspaso Directo
   const abrirTraspaso = async () => {
     setErrorTraspaso("");
     setOrigenId("");
     setDestinoId("");
     setResguardoOrigen([]);
-    setResguardoSeleccionadoId("");
+    setResguardoActualId("");
+    setCantidadActual(1);
+    setCarritoTraspaso([]);
     setModalTraspaso(true);
 
     if (trabajadores.length === 0) {
@@ -181,45 +228,61 @@ export function VistaAlmacenista() {
 
   const alCambiarOrigen = async (nuevoOrigenId: string) => {
     setOrigenId(nuevoOrigenId);
-    setResguardoSeleccionadoId("");
+    setResguardoActualId("");
+    setCarritoTraspaso([]);
     if (!nuevoOrigenId) {
       setResguardoOrigen([]);
       return;
     }
     const { data } = await api.get<ResguardoTrabajador[]>(
-      `/trabajadores/${nuevoOrigenId}/resguardo`
+      `/trabajadores/${nuevoOrigenId}/resguardo`,
     );
     setResguardoOrigen(data);
   };
 
-  const crearTraspasoDirecto = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!origenId || !destinoId || !resguardoSeleccionadoId) return;
-    if (origenId === destinoId) {
-      setErrorTraspaso("El trabajador que entrega y el que recibe deben ser distintos.");
+  const agregarAlCarrito = () => {
+    const res = resguardoOrigen.find((r) => r.id === Number(resguardoActualId));
+    if (!res) return;
+
+    const yaAgregado = carritoTraspaso.find((c) => c.resguardo_id === res.id);
+    if (yaAgregado) {
+      setErrorTraspaso("Ese ítem ya está en la lista de traspaso.");
       return;
     }
 
-    const itemElegido = resguardoOrigen.find((r) => r.id === Number(resguardoSeleccionadoId));
-    if (!itemElegido) return;
+    setErrorTraspaso("");
+    setCarritoTraspaso((prev) => [
+      ...prev,
+      {
+        resguardo_id: res.id,
+        insumo_id: res.insumo_id,
+        insumo_nombre: res.insumo_nombre,
+        tipo_control: res.tipo_control,
+        item_unico_id: res.item_unico_id,
+        numero_serie: res.numero_serie,
+        cantidad: res.tipo_control === "SERIE" ? 1 : cantidadActual,
+      },
+    ]);
+    setResguardoActualId("");
+    setCantidadActual(1);
+  };
+
+  const crearTraspasoDirecto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!origenId || !destinoId || carritoTraspaso.length === 0) return;
 
     setProcesando(true);
     setErrorTraspaso("");
     try {
-      // Obtenemos catálogo para mapear el insumo_id si no viene directo
-      const { data: cat } = await api.get<any[]>("/catalogo/insumos");
-      const insumoMatch = cat.find((c) => c.nombre === itemElegido.insumo_nombre);
-
       const { data: nuevaOrden } = await api.post<Orden>("/ordenes", {
         tipo_movimiento: "TRASPASO",
         trabajador_origen_id: Number(origenId),
         trabajador_destino_id: Number(destinoId),
-        items_solicitados: [
-          {
-            insumo_id: insumoMatch?.id,
-            cantidad: itemElegido.cantidad,
-          },
-        ],
+        items_solicitados: carritoTraspaso.map((item) => ({
+          insumo_id: item.insumo_id,
+          item_unico_id: item.item_unico_id,
+          cantidad: item.cantidad,
+        })),
         motivo: "Traspaso directo registrado en campo",
         auto_aprobar: true,
       });
@@ -228,15 +291,20 @@ export function VistaAlmacenista() {
       await cargarDatos();
       abrirValidacion(nuevaOrden);
     } catch (err: any) {
-      setErrorTraspaso(err.response?.data?.detail || "Error al crear traspaso.");
+      setErrorTraspaso(
+        err.response?.data?.detail || "Error al crear traspaso.",
+      );
     } finally {
       setProcesando(false);
     }
   };
 
+  const itemSeleccionadoObj = resguardoOrigen.find(
+    (r) => r.id === Number(resguardoActualId),
+  );
+
   return (
     <div className="space-y-4 pb-12">
-      {/* CABECERA Y BOTÓN DE TRASPASO RÁPIDO */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-800">
           <ClipboardList className="h-5 w-5 text-blue-600" />
@@ -247,9 +315,11 @@ export function VistaAlmacenista() {
           <button
             onClick={cargarDatos}
             title="Refrescar órdenes"
-            className="rounded-xl bg-white p-2.5 text-slate-600 shadow-sm border border-slate-200 active:bg-slate-100"
+            className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm active:bg-slate-100"
           >
-            <RefreshCw className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`}
+            />
           </button>
           <button
             onClick={abrirTraspaso}
@@ -261,7 +331,6 @@ export function VistaAlmacenista() {
         </div>
       </div>
 
-      {/* LISTADO DE ÓRDENES LISTAS EN ALMACÉN */}
       {cargando ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
           Buscando órdenes pendientes...
@@ -277,67 +346,81 @@ export function VistaAlmacenista() {
           </p>
         </div>
       ) : (
-        ordenes.map((orden) => (
-          <div
-            key={orden.id}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
-                Orden #{orden.id} • {orden.tipo_movimiento.replace("_", " ")}
-              </span>
-              {orden.tipo_movimiento === "TRASPASO" && (
-                <span className="text-[11px] font-semibold text-amber-600">
-                  Doble Firma ({orden.token_origen_validado ? "1/2" : "0/2"})
-                </span>
-              )}
-            </div>
+        ordenes.map((orden) => {
+          const puedeCancelar =
+            orden.creado_por_id === usuario?.id ||
+            usuario?.rol === "ADMINISTRADOR";
 
-            {/* Actores involucrados */}
-            <div className="mt-2 text-xs text-slate-500">
-              {orden.trabajador_origen_nombre && (
-                <p>
-                  <strong className="text-slate-700">Entrega:</strong>{" "}
-                  {orden.trabajador_origen_nombre}
-                </p>
-              )}
-              {orden.trabajador_destino_nombre && (
-                <p>
-                  <strong className="text-slate-700">Recibe:</strong>{" "}
-                  {orden.trabajador_destino_nombre}
-                </p>
-              )}
-            </div>
-
-            <ul className="my-3 space-y-1.5 text-sm text-slate-700">
-              {orden.detalles.map((d) => (
-                <li key={d.id} className="flex justify-between">
-                  <span>• {d.insumo_nombre}</span>
-                  <span className="font-semibold text-slate-900">
-                    {d.numero_serie
-                      ? `SN: ${d.numero_serie}`
-                      : d.tipo_control === "SERIE"
-                      ? "Serie por asignar"
-                      : `x${d.cantidad}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              onClick={() => abrirValidacion(orden)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-bold text-white shadow-sm active:bg-emerald-700"
+          return (
+            <div
+              key={orden.id}
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-              <CheckCircle2 className="h-5 w-5" />
-              Despachar / Validar Firma
-            </button>
-          </div>
-        ))
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+                  Orden #{orden.id} • {orden.tipo_movimiento.replace("_", " ")}
+                </span>
+                <div className="flex items-center gap-2">
+                  {orden.tipo_movimiento === "TRASPASO" && (
+                    <span className="text-[11px] font-semibold text-amber-600">
+                      Firma ({orden.token_origen_validado ? "1/2" : "0/2"})
+                    </span>
+                  )}
+                  {puedeCancelar && (
+                    <button
+                      onClick={() => cancelarOrdenAlmacen(orden.id)}
+                      title="Cancelar orden"
+                      className="rounded-lg p-1 text-red-500 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-2 text-xs text-slate-500">
+                {orden.trabajador_origen_nombre && (
+                  <p>
+                    <strong className="text-slate-700">Entrega:</strong>{" "}
+                    {orden.trabajador_origen_nombre}
+                  </p>
+                )}
+                {orden.trabajador_destino_nombre && (
+                  <p>
+                    <strong className="text-slate-700">Recibe:</strong>{" "}
+                    {orden.trabajador_destino_nombre}
+                  </p>
+                )}
+              </div>
+
+              <ul className="my-3 space-y-1.5 text-sm text-slate-700">
+                {orden.detalles.map((d) => (
+                  <li key={d.id} className="flex justify-between">
+                    <span>• {d.insumo_nombre}</span>
+                    <span className="font-semibold text-slate-900">
+                      {d.numero_serie
+                        ? `SN: ${d.numero_serie}`
+                        : d.tipo_control === "SERIE"
+                          ? "Serie por asignar"
+                          : `x${d.cantidad}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <button
+                onClick={() => abrirValidacion(orden)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-bold text-white shadow-sm active:bg-emerald-700"
+              >
+                <CheckCircle2 className="h-5 w-5" />
+                Despachar / Validar Firma
+              </button>
+            </div>
+          );
+        })
       )}
 
-      {/* =========================================================
-          MODAL 1: CAPTURA DE SERIES + ESCÁNER QR / TECLADO PIN
-          ========================================================= */}
+      {/* MODAL 1: VALIDACIÓN DE FIRMA */}
       {ordenActiva && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
           <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl">
@@ -354,20 +437,23 @@ export function VistaAlmacenista() {
               </button>
             </div>
 
-            {/* SELECTOR DE NÚMERO DE SERIE (si aplica en entregas) */}
-            {["ENTREGA", "REEMPLAZO_ROTURA"].includes(ordenActiva.tipo_movimiento) &&
+            {["ENTREGA", "REEMPLAZO_ROTURA"].includes(
+              ordenActiva.tipo_movimiento,
+            ) &&
               ordenActiva.detalles.some(
-                (d) => d.tipo_control === "SERIE" && !d.item_unico_id
+                (d) => d.tipo_control === "SERIE" && !d.item_unico_id,
               ) && (
                 <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
                   <p className="text-xs font-bold uppercase text-amber-800">
                     Asigna el Número de Serie Físico:
                   </p>
                   {ordenActiva.detalles
-                    .filter((d) => d.tipo_control === "SERIE" && !d.item_unico_id)
+                    .filter(
+                      (d) => d.tipo_control === "SERIE" && !d.item_unico_id,
+                    )
                     .map((det) => {
                       const opciones = itemsDisponibles.filter(
-                        (i) => i.insumo_id === det.insumo_id
+                        (i) => i.insumo_id === det.insumo_id,
                       );
                       return (
                         <div key={det.id}>
@@ -397,7 +483,6 @@ export function VistaAlmacenista() {
                 </div>
               )}
 
-            {/* SELECTOR DE MODO: PIN NUMÉRICO VS CÁMARA QR */}
             <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
               <button
                 type="button"
@@ -428,7 +513,8 @@ export function VistaAlmacenista() {
             {modoCaptura === "PIN" ? (
               <>
                 <p className="mt-3 text-xs text-slate-500">
-                  Digita los 6 dígitos del trabajador ({rolFirmante.toLowerCase()}):
+                  Digita los 6 dígitos del trabajador (
+                  {rolFirmante.toLowerCase()}):
                 </p>
                 <input
                   type="tel"
@@ -482,12 +568,9 @@ export function VistaAlmacenista() {
         </div>
       )}
 
-      {/* =========================================================
-          MODAL 2: TRASPASO DIRECTO ENTRE TRABAJADORES EN CAMPO
-          ========================================================= */}
       {modalTraspaso && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-800">
                 Traspaso Directo en Campo
@@ -529,31 +612,90 @@ export function VistaAlmacenista() {
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  2. Herramienta en su Resguardo
+              <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <label className="block text-xs font-bold text-slate-700">
+                  2. Agregar Herramientas del Resguardo
                 </label>
                 <select
-                  required
                   disabled={!origenId || resguardoOrigen.length === 0}
-                  value={resguardoSeleccionadoId}
-                  onChange={(e) => setResguardoSeleccionadoId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm disabled:opacity-50"
+                  value={resguardoActualId}
+                  onChange={(e) => {
+                    setResguardoActualId(e.target.value);
+                    setCantidadActual(1);
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm disabled:opacity-50"
                 >
                   <option value="">
                     {origenId && resguardoOrigen.length === 0
                       ? "Sin herramientas en resguardo"
-                      : "-- Seleccionar Herramienta --"}
+                      : "-- Elegir herramienta o material --"}
                   </option>
                   {resguardoOrigen.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.insumo_nombre}{" "}
                       {r.numero_serie
                         ? `(SN: ${r.numero_serie})`
-                        : `(x${r.cantidad})`}
+                        : `(Disp: ${r.cantidad})`}
                     </option>
                   ))}
                 </select>
+
+                {itemSeleccionadoObj && (
+                  <div className="flex items-center gap-2 pt-1">
+                    {itemSeleccionadoObj.tipo_control === "CANTIDAD" && (
+                      <input
+                        type="number"
+                        min={1}
+                        max={itemSeleccionadoObj.cantidad}
+                        value={cantidadActual}
+                        onChange={(e) =>
+                          setCantidadActual(Number(e.target.value))
+                        }
+                        className="w-24 rounded-xl border border-slate-300 bg-white p-2 text-center text-sm font-bold"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={agregarAlCarrito}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-slate-800 py-2 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Agregar a la lista
+                    </button>
+                  </div>
+                )}
+
+                {carritoTraspaso.length > 0 && (
+                  <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs">
+                    {carritoTraspaso.map((c) => (
+                      <li
+                        key={c.resguardo_id}
+                        className="flex items-center justify-between py-2"
+                      >
+                        <span>
+                          <strong>
+                            {c.numero_serie ? "1x" : `${c.cantidad}x`}
+                          </strong>{" "}
+                          {c.insumo_nombre}{" "}
+                          {c.numero_serie ? `(SN: ${c.numero_serie})` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCarritoTraspaso((prev) =>
+                              prev.filter(
+                                (x) => x.resguardo_id !== c.resguardo_id,
+                              ),
+                            )
+                          }
+                          className="text-red-500"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div>
@@ -581,7 +723,9 @@ export function VistaAlmacenista() {
 
               <button
                 type="submit"
-                disabled={procesando || !resguardoSeleccionadoId || !destinoId}
+                disabled={
+                  procesando || carritoTraspaso.length === 0 || !destinoId
+                }
                 className="mt-2 w-full rounded-xl bg-blue-600 py-3.5 font-bold text-white disabled:opacity-40"
               >
                 {procesando ? "Generando..." : "Iniciar Doble Firma"}
