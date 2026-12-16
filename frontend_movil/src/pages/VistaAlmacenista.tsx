@@ -158,7 +158,7 @@ export function VistaAlmacenista() {
   };
 
   const enviarValidacion = async (codigoAValidar: string) => {
-    if (!ordenActiva || codigoAValidar.length !== 6) return;
+    if (!ordenActiva || codigoAValidar.length !== 6 || procesando) return;
 
     if (["ENTREGA", "REEMPLAZO_ROTURA"].includes(ordenActiva.tipo_movimiento)) {
       const faltantes = ordenActiva.detalles.filter(

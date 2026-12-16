@@ -620,7 +620,7 @@ def listar_usuarios_oficina(
 ):
     """Directorio completo de personal para la tabla administrativa."""
     solo_admin(request)
-    qs = Usuario.objects.all()
+    qs = Usuario.objects.filter(is_superuser=False)
     if solo_activos is not None:
         qs = qs.filter(is_active=solo_activos)
     if rol:
@@ -639,7 +639,7 @@ def listar_usuarios_oficina(
 def crear_usuario_oficina(request, payload: UsuarioCreateIn):
     """Da de alta un nuevo trabajador, almacenista o administrador respetando reglas de Django."""
     solo_admin(request)
-    username_limpio = payload.username.strip()
+    username_limpio = payload.username.strip().lower()
 
     # 1. Validar formato del username según reglas nativas de Django
     validador_user = UnicodeUsernameValidator()

@@ -6,6 +6,10 @@ interface Props {
   onErrorCamara?: (mensaje: string) => void;
 }
 
+// Control global para evitar que React StrictMode abra 2 cámaras a la vez en Android
+let instanciaActiva: Html5Qrcode | null = null;
+let deteniendoInstancia: Promise<void> = Promise.resolve();
+
 export function EscanerQR({ onScan, onErrorCamara }: Props) {
   const regionId = "qr-reader-container";
   const onScanRef = useRef(onScan);
@@ -16,41 +20,42 @@ export function EscanerQR({ onScan, onErrorCamara }: Props) {
 
   useEffect(() => {
     let cancelado = false;
-    const html5QrCode = new Html5Qrcode(regionId);
 
     const iniciarCamara = async () => {
       try {
-        // Verificar contexto seguro (HTTPS o localhost)
         if (!window.isSecureContext) {
           throw new Error("INSECURE_CONTEXT");
         }
 
-        const camaras = await Html5Qrcode.getCameras();
-        if (!camaras || camaras.length === 0) {
-          throw new Error("NO_CAMERAS");
-        }
-
-        // Priorizar cámara trasera (environment / back / rear)
-        const camaraTrasera =
-          camaras.find((c) => /back|rear|environment|trasera/i.test(c.label)) ||
-          camaras[camaras.length - 1];
-
+        // 1. Esperar a que cualquier cámara previa de StrictMode libere el hardware
+        await deteniendoInstancia;
         if (cancelado) return;
 
+        // Limpiar el contenedor por si quedó algún <video> huérfano
+        const contenedor = document.getElementById(regionId);
+        if (contenedor) contenedor.innerHTML = "";
+
+        const html5QrCode = new Html5Qrcode(regionId, { verbose: false });
+        instanciaActiva = html5QrCode;
+
         await html5QrCode.start(
-          camaraTrasera.id,
+          { facingMode: "environment" },
           {
             fps: 10,
-            qrbox: { width: 220, height: 220 },
-            aspectRatio: 1.0,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+              const size = Math.max(180, Math.floor(minEdge * 0.7));
+              return { width: size, height: size };
+            },
           },
           (decodedText) => {
             if (cancelado) return;
             cancelado = true;
-            html5QrCode
+            deteniendoInstancia = html5QrCode
               .stop()
               .catch(() => {})
               .finally(() => {
+                instanciaActiva = null;
                 onScanRef.current(decodedText.trim());
               });
           },
@@ -58,29 +63,31 @@ export function EscanerQR({ onScan, onErrorCamara }: Props) {
         );
       } catch (err: any) {
         if (cancelado) return;
+        console.error("Detalle error cámara:", err);
         const msg =
           err?.message === "INSECURE_CONTEXT"
             ? "La cámara requiere HTTPS o localhost. Usa el teclado PIN."
-            : "No se pudo iniciar la cámara. Verifica permisos o digita el PIN.";
+            : `No se pudo iniciar la cámara: ${err?.message || err}`;
         onErrorRef.current?.(msg);
       }
     };
 
-    // Pequeño delay para evitar colisión con StrictMode de React
-    const timer = setTimeout(iniciarCamara, 150);
+    const timer = setTimeout(iniciarCamara, 250);
 
     return () => {
       cancelado = true;
       clearTimeout(timer);
-      if (html5QrCode.isScanning) {
-        html5QrCode.stop().catch(() => {});
+      if (instanciaActiva) {
+        const scanner = instanciaActiva;
+        instanciaActiva = null;
+        deteniendoInstancia = scanner.stop().catch(() => {});
       }
     };
   }, []);
 
   return (
-    <div className="overflow-hidden rounded-2xl border-2 border-emerald-500 bg-black">
-      <div id={regionId} className="min-h-[260px] w-full" />
+    <div className="w-full overflow-hidden rounded-2xl border-2 border-emerald-500 bg-black">
+      <div id={regionId} className="w-full" />
     </div>
   );
 }
