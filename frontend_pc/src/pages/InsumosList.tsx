@@ -14,21 +14,19 @@ import {
   Popconfirm,
   Typography,
   Card,
-  DatePicker,
+  Switch,
   App,
 } from "antd";
 import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
-  FileExcelOutlined,
-  PlusSquareOutlined,
   SearchOutlined,
-  WarningOutlined,
+  UndoOutlined,
 } from "@ant-design/icons";
 import api from "../api/axios";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 export interface Insumo {
   id: number;
@@ -46,35 +44,29 @@ export function InsumosList() {
   const { message } = App.useApp();
   const invalidate = useInvalidate();
 
+  const [mostrarInactivos, setMostrarInactivos] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState<string | null>(null);
+  const [filtroCategoria, setFiltroCategoria] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(12);
+
   // Tabla conectada a GET /api/oficina/insumos
   const { tableProps } = useTable<Insumo>({
     resource: "oficina/insumos",
+    filters: {
+      permanent: [{ field: "solo_activos", operator: "eq", value: !mostrarInactivos }],
+    },
     syncWithLocation: false,
   });
 
-  // Mutaciones de Refine
   const { mutate: crearInsumo, isPending: creando } = useCreate();
   const { mutate: actualizarInsumo, isPending: actualizando } = useUpdate();
   const { mutate: desactivarInsumo } = useDelete();
 
-  // Filtro local rápido por texto
-  const [busqueda, setBusqueda] = useState("");
-
-  // Estados Modal CRUD (Crear / Editar Insumo)
   const [modalCrudOpen, setModalCrudOpen] = useState(false);
   const [insumoEditando, setInsumoEditando] = useState<Insumo | null>(null);
   const [formCrud] = Form.useForm();
 
-  // Estados Modal Entrada de Consumible
-  const [modalStockOpen, setModalStockOpen] = useState(false);
-  const [insumoStock, setInsumoStock] = useState<Insumo | null>(null);
-  const [guardandoStock, setGuardandoStock] = useState(false);
-  const [formStock] = Form.useForm();
-
-  // Estado descarga Excel
-  const [descargandoExcel, setDescargandoExcel] = useState(false);
-
-  // Abrir modal para crear
   const abrirCrear = () => {
     setInsumoEditando(null);
     formCrud.resetFields();
@@ -88,7 +80,6 @@ export function InsumosList() {
     setModalCrudOpen(true);
   };
 
-  // Abrir modal para editar
   const abrirEditar = (record: Insumo) => {
     setInsumoEditando(record);
     formCrud.setFieldsValue({
@@ -103,15 +94,10 @@ export function InsumosList() {
     setModalCrudOpen(true);
   };
 
-  // Guardar Alta o Edición
   const guardarInsumo = (values: any) => {
     if (insumoEditando) {
       actualizarInsumo(
-        {
-          resource: "oficina/insumos",
-          id: insumoEditando.id,
-          values,
-        },
+        { resource: "oficina/insumos", id: insumoEditando.id, values },
         {
           onSuccess: () => {
             message.success("Insumo actualizado correctamente");
@@ -121,10 +107,7 @@ export function InsumosList() {
       );
     } else {
       crearInsumo(
-        {
-          resource: "oficina/insumos",
-          values,
-        },
+        { resource: "oficina/insumos", values },
         {
           onSuccess: () => {
             message.success("Insumo registrado en el catálogo");
@@ -135,68 +118,25 @@ export function InsumosList() {
     }
   };
 
-  // Abrir modal de entrada rápida de consumibles
-  const abrirEntradaStock = (record: Insumo) => {
-    setInsumoStock(record);
-    formStock.resetFields();
-    formStock.setFieldsValue({
-      cantidad_sumar: 1,
-      precio_ultima_compra: Number(record.precio_referencia),
-    });
-    setModalStockOpen(true);
-  };
-
-  const guardarEntradaStock = async (values: any) => {
-    if (!insumoStock) return;
-    setGuardandoStock(true);
+  const reactivarInsumo = async (id: number) => {
     try {
-      await api.post("/oficina/consumibles/entrada", {
-        insumo_id: insumoStock.id,
-        cantidad_sumar: values.cantidad_sumar,
-        fecha_ultima_compra: values.fecha_ultima_compra
-          ? values.fecha_ultima_compra.format("YYYY-MM-DD")
-          : null,
-        precio_ultima_compra: values.precio_ultima_compra,
-      });
-      message.success(`Stock sumado a ${insumoStock.nombre}`);
-      setModalStockOpen(false);
+      await api.post(`/oficina/insumos/${id}/reactivar`);
+      message.success("Insumo reactivado en el catálogo");
       invalidate({ resource: "oficina/insumos", invalidates: ["list"] });
-    } catch (err: any) {
-      message.error(err.response?.data?.detail || "Error al sumar stock");
-    } finally {
-      setGuardandoStock(false);
-    }
-  };
-
-  // Descargar Excel con Token JWT
-  const exportarExcel = async () => {
-    setDescargandoExcel(true);
-    try {
-      const response = await api.get("/oficina/reportes/excel?tipo=inventario", {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `Inventario_Global_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
     } catch {
-      message.error("No se pudo generar el archivo Excel");
-    } finally {
-      setDescargandoExcel(false);
+      message.error("No se pudo reactivar el insumo");
     }
   };
 
-  // Filtrado en cliente sobre los datos cargados
-  const datosFiltrados = (tableProps.dataSource || []).filter((item) =>
-    item.nombre.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const datosFiltrados = (tableProps.dataSource || []).filter((item) => {
+    const coincideTexto = item.nombre.toLowerCase().includes(busqueda.toLowerCase());
+    const coincideTipo = !filtroTipo || item.tipo_control === filtroTipo;
+    const coincideCat = !filtroCategoria || item.categoria === filtroCategoria;
+    return coincideTexto && coincideTipo && coincideCat;
+  });
 
   return (
     <Card>
-      {/* CABECERA Y BOTONES DE ACCIÓN */}
       <div
         style={{
           display: "flex",
@@ -208,7 +148,7 @@ export function InsumosList() {
         }}
       >
         <Title level={4} style={{ margin: 0 }}>
-          Catálogo de Insumos y Herramientas
+          Catálogo Maestro de Insumos y Herramientas
         </Title>
 
         <Space wrap>
@@ -218,27 +158,56 @@ export function InsumosList() {
             allowClear
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            style={{ width: 230 }}
+            style={{ width: 210 }}
           />
-          <Button
-            icon={<FileExcelOutlined />}
-            onClick={exportarExcel}
-            loading={descargandoExcel}
-          >
-            Exportar Excel
-          </Button>
+          <Select
+            allowClear
+            placeholder="Filtrar por tipo"
+            style={{ width: 165 }}
+            value={filtroTipo}
+            onChange={(val) => setFiltroTipo(val || null)}
+            options={[
+              { value: "CANTIDAD", label: "Por Cantidad" },
+              { value: "SERIE", label: "Por Número de Serie" },
+            ]}
+          />
+          <Select
+            allowClear
+            placeholder="Categoría"
+            style={{ width: 190 }}
+            value={filtroCategoria}
+            onChange={(val) => setFiltroCategoria(val || null)}
+            options={[
+              { value: "EQUIPO DE SEGURIDAD", label: "Equipo de Seguridad" },
+              { value: "HERRAMIENTA MENOR", label: "Herramienta Menor" },
+              { value: "CONSUMIBLE", label: "Consumible" },
+            ]}
+          />
+          <Space>
+            <Switch
+              checked={mostrarInactivos}
+              onChange={(checked) => setMostrarInactivos(checked)}
+            />
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              Ver desactivados
+            </Text>
+          </Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>
             Nuevo Insumo
           </Button>
         </Space>
       </div>
 
-      {/* TABLA PRINCIPAL */}
       <Table
-        {...tableProps}
+        loading={tableProps.loading}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 10, showSizeChanger: true }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "12", "25", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
       >
         <Table.Column dataIndex="id" title="ID" width={65} />
         <Table.Column
@@ -247,10 +216,13 @@ export function InsumosList() {
           render={(val, record: Insumo) => (
             <div>
               <strong>{val}</strong>
+              {!record.activo && (
+                <Tag color="default" style={{ marginLeft: 8 }}>
+                  Desactivado
+                </Tag>
+              )}
               {record.descripcion && (
-                <div style={{ fontSize: 12, color: "#8c8c8c" }}>
-                  {record.descripcion}
-                </div>
+                <div style={{ fontSize: 12, color: "#8c8c8c" }}>{record.descripcion}</div>
               )}
             </div>
           )}
@@ -270,7 +242,7 @@ export function InsumosList() {
         />
         <Table.Column
           dataIndex="tipo_control"
-          title="Control"
+          title="Tipo de Control"
           render={(tipo) =>
             tipo === "SERIE" ? (
               <Tag color="geekblue">Por Serie</Tag>
@@ -280,75 +252,61 @@ export function InsumosList() {
           }
         />
         <Table.Column
-          dataIndex="stock_actual"
-          title="En Almacén"
+          dataIndex="stock_minimo"
+          title="Mínimo Alerta"
           align="center"
-          render={(stock: number, record: Insumo) => {
-            const bajo = stock <= record.stock_minimo;
-            return (
-              <Tag
-                color={bajo ? "error" : "success"}
-                icon={bajo ? <WarningOutlined /> : undefined}
-                style={{ fontWeight: "bold", fontSize: 13 }}
-              >
-                {stock} / mín. {record.stock_minimo}
-              </Tag>
-            );
-          }}
+          render={(min) => <Tag color="orange">{min} Unidades</Tag>}
         />
         <Table.Column
           dataIndex="precio_referencia"
           title="Precio Ref."
           align="right"
           render={(val) =>
-            `$${Number(val).toLocaleString("es-MX", {
-              minimumFractionDigits: 2,
-            })}`
+            `$${Number(val).toLocaleString("es-MX", { minimumFractionDigits: 2 })}`
           }
         />
         <Table.Column
           title="Acciones"
           align="center"
-          width={160}
+          width={140}
           render={(_, record: Insumo) => (
             <Space>
-              {record.tipo_control === "CANTIDAD" && (
-                <Button
-                  size="small"
-                  type="dashed"
-                  icon={<PlusSquareOutlined />}
-                  title="Sumar entrada de stock"
-                  onClick={() => abrirEntradaStock(record)}
-                />
-              )}
               <Button
                 size="small"
                 icon={<EditOutlined />}
                 title="Editar insumo"
                 onClick={() => abrirEditar(record)}
               />
-              <Popconfirm
-                title="¿Desactivar este insumo?"
-                description="Se ocultará del catálogo sin borrar su historial."
-                okText="Sí, desactivar"
-                cancelText="Cancelar"
-                onConfirm={() =>
-                  desactivarInsumo(
-                    { resource: "oficina/insumos", id: record.id },
-                    { onSuccess: () => message.success("Insumo desactivado") }
-                  )
-                }
-              >
-                <Button size="small" danger icon={<DeleteOutlined />} />
-              </Popconfirm>
+              {record.activo ? (
+                <Popconfirm
+                  title="¿Desactivar este insumo?"
+                  description="Se ocultará del catálogo activo sin borrar su historial."
+                  okText="Sí, desactivar"
+                  cancelText="Cancelar"
+                  onConfirm={() =>
+                    desactivarInsumo(
+                      { resource: "oficina/insumos", id: record.id },
+                      { onSuccess: () => message.success("Insumo desactivado") }
+                    )
+                  }
+                >
+                  <Button size="small" danger icon={<DeleteOutlined />} />
+                </Popconfirm>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  ghost
+                  icon={<UndoOutlined />}
+                  title="Reactivar insumo"
+                  onClick={() => reactivarInsumo(record.id)}
+                />
+              )}
             </Space>
           )}
         />
       </Table>
 
-      {/* =========================================================
-          MODAL 1: CREAR / EDITAR INSUMO
-          ========================================================= */}
       <Modal
         title={insumoEditando ? "Editar Insumo" : "Nuevo Insumo en Catálogo"}
         open={modalCrudOpen}
@@ -423,38 +381,6 @@ export function InsumosList() {
               <InputNumber min={0} style={{ width: "100%" }} />
             </Form.Item>
           </Space>
-        </Form>
-      </Modal>
-
-      {/* =========================================================
-          MODAL 2: ENTRADA RÁPIDA DE CONSUMIBLES
-          ========================================================= */}
-      <Modal
-        title={`Entrada de Stock: ${insumoStock?.nombre || ""}`}
-        open={modalStockOpen}
-        onCancel={() => setModalStockOpen(false)}
-        onOk={() => formStock.submit()}
-        confirmLoading={guardandoStock}
-        okText="Sumar al Almacén"
-        cancelText="Cancelar"
-        destroyOnClose
-      >
-        <Form form={formStock} layout="vertical" onFinish={guardarEntradaStock}>
-          <Form.Item
-            name="cantidad_sumar"
-            label="Cantidad que ingresa al almacén"
-            rules={[{ required: true, message: "Indica la cantidad" }]}
-          >
-            <InputNumber min={1} style={{ width: "100%" }} />
-          </Form.Item>
-
-          <Form.Item name="precio_ultima_compra" label="Precio Unitario de Compra (MXN)">
-            <InputNumber min={0} step={5} style={{ width: "100%" }} prefix="$" />
-          </Form.Item>
-
-          <Form.Item name="fecha_ultima_compra" label="Fecha de Compra">
-            <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
-          </Form.Item>
         </Form>
       </Modal>
     </Card>

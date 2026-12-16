@@ -199,7 +199,7 @@ export function HistorialList() {
         dataSource={logs}
         loading={cargando}
         rowKey="id"
-        pagination={{ pageSize: 15, showSizeChanger: true }}
+        pagination={{ pageSize: 9, showSizeChanger: true }}
         size="middle"
       >
         <Table.Column

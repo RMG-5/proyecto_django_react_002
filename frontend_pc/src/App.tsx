@@ -20,6 +20,7 @@ import {
   TeamOutlined,
   DollarOutlined,
   HistoryOutlined,
+  InboxOutlined,
 } from "@ant-design/icons";
 
 import "@refinedev/antd/dist/reset.css";
@@ -36,6 +37,7 @@ import { OrdenesList } from "./pages/OrdenesList";
 import { UsuariosList } from "./pages/UsuariosList";
 import { AdeudosList } from "./pages/AdeudosList";
 import { HistorialList } from "./pages/HistorialList";
+import { StockConsumiblesList } from "./pages/StockConsumiblesList";
 
 
 export default function App() {
@@ -60,10 +62,15 @@ export default function App() {
                 meta: { label: "Constructor de Kits", icon: <AppstoreOutlined /> },
               },
               {
+                name: "oficina/stock-consumibles",
+                list: "/stock-consumibles",
+                meta: { label: "Stock de Insumos", icon: <InboxOutlined /> },
+              },
+              {
                 name: "oficina/items-unicos",
                 list: "/series",
                 meta: { label: "Activos y Series", icon: <BarcodeOutlined /> },
-              },
+              },              
               {
                 name: "oficina/ordenes",
                 list: "/ordenes",
@@ -115,7 +122,8 @@ export default function App() {
                 <Route index element={<NavigateToResource resource="oficina/insumos" />} />
                 <Route path="/insumos" element={<InsumosList />} />
                 <Route path="/kits" element={<KitsList />} />
-                <Route path="/series" element={<ItemsUnicosList />} />
+                <Route path="/stock-consumibles" element={<StockConsumiblesList />} />
+                <Route path="/series" element={<ItemsUnicosList />} />                
                 <Route path="/ordenes" element={<OrdenesList />} />
                 <Route path="/usuarios" element={<UsuariosList />} />
                 <Route path="/adeudos" element={<AdeudosList />} />

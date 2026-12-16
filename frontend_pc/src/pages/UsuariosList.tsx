@@ -303,7 +303,7 @@ export function UsuariosList() {
         {...tableProps}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 12, showSizeChanger: true }}
+        pagination={{ pageSize: 9, showSizeChanger: true }}
       >
         <Table.Column
           dataIndex="numero_empleado"

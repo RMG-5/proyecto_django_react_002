@@ -1,7 +1,9 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
-from ninja import Field, Schema
+from ninja import Schema
+from pydantic import Field
 
 
 # ==========================================
@@ -42,7 +44,7 @@ class UsuarioCreateIn(Schema):
     first_name: str = ""
     last_name: str = ""
     email: str = ""
-    rol: str = "TRABAJADOR"  # 'ADMINISTRADOR', 'ALMACENISTA', 'TRABAJADOR'
+    rol: Literal["TRABAJADOR", "ALMACENISTA", "ADMINISTRADOR"]
     telefono: str | None = None
     numero_empleado: str | None = None
 
@@ -73,7 +75,7 @@ class ItemSolicitadoIn(Schema):
 class CrearOrdenIn(Schema):
     """Esquema de entrada para crear una nueva orden de movimiento."""
 
-    tipo_movimiento: str
+    tipo_movimiento: Literal["ENTREGA", "DEVOLUCION", "TRASPASO", "REEMPLAZO_ROTURA"]
     trabajador_origen_id: int | None = None
     trabajador_destino_id: int | None = None
     items_solicitados: list[ItemSolicitadoIn] = Field(default_factory=list)
