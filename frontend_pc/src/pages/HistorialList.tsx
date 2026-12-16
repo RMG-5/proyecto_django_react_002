@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useList } from "@refinedev/core";
-import {
-  Table,
-  Button,
-  Space,
-  Tag,
-  Select,
-  Typography,
-  Card,
-  App,
-} from "antd";
+import { Table, Button, Space, Tag, Select, Typography, Card, App } from "antd";
 import {
   FileExcelOutlined,
   ReloadOutlined,
@@ -52,6 +43,8 @@ export function HistorialList() {
   const [filtroTrabajador, setFiltroTrabajador] = useState<number | null>(null);
   const [filtroInsumo, setFiltroInsumo] = useState<number | null>(null);
   const [filtroAccion, setFiltroAccion] = useState<string | null>(null);
+
+  const [pageSize, setPageSize] = useState(10);
 
   // Catálogos para los selectores de filtro
   const { query: usuariosQuery } = useList<UsuarioAdmin>({
@@ -100,7 +93,7 @@ export function HistorialList() {
       link.href = url;
       link.setAttribute(
         "download",
-        `Auditoria_Movimientos_${new Date().toISOString().slice(0, 10)}.xlsx`
+        `Auditoria_Movimientos_${new Date().toISOString().slice(0, 10)}.xlsx`,
       );
       document.body.appendChild(link);
       link.click();
@@ -199,7 +192,12 @@ export function HistorialList() {
         dataSource={logs}
         loading={cargando}
         rowKey="id"
-        pagination={{ pageSize: 9, showSizeChanger: true }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
         size="middle"
       >
         <Table.Column
@@ -269,7 +267,8 @@ export function HistorialList() {
                 </div>
               )}
               <div>
-                <Text type="secondary">Validó:</Text> {record.almacenista_nombre}
+                <Text type="secondary">Validó:</Text>{" "}
+                {record.almacenista_nombre}
               </div>
             </div>
           )}

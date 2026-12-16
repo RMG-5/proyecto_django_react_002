@@ -56,7 +56,7 @@ export function ItemsUnicosList() {
     pagination: { mode: "off" },
   });
   const insumosSeriados = (insumosQuery.data?.data || []).filter(
-    (ins) => ins.tipo_control === "SERIE"
+    (ins) => ins.tipo_control === "SERIE",
   );
 
   // 3. Mutaciones de Refine
@@ -76,6 +76,8 @@ export function ItemsUnicosList() {
   const [itemEditando, setItemEditando] = useState<ItemUnico | null>(null);
   const [formEditar] = Form.useForm();
 
+  const [pageSize, setPageSize] = useState(10);
+
   const abrirModalCrear = () => {
     formCrear.resetFields();
     formCrear.setFieldsValue({
@@ -87,7 +89,10 @@ export function ItemsUnicosList() {
   const alSeleccionarInsumo = (insumoId: number) => {
     const encontrado = insumosSeriados.find((i) => i.id === insumoId);
     if (encontrado) {
-      formCrear.setFieldValue("costo_compra", Number(encontrado.precio_referencia));
+      formCrear.setFieldValue(
+        "costo_compra",
+        Number(encontrado.precio_referencia),
+      );
     }
   };
 
@@ -109,15 +114,18 @@ export function ItemsUnicosList() {
       },
       {
         onSuccess: () => {
-          message.success(`Serie ${payload.numero_serie} registrada en almacén`);
+          message.success(
+            `Serie ${payload.numero_serie} registrada en almacén`,
+          );
           setModalCrearOpen(false);
         },
         onError: (error: any) => {
           message.error(
-            error?.response?.data?.detail || "Error al registrar número de serie"
+            error?.response?.data?.detail ||
+              "Error al registrar número de serie",
           );
         },
-      }
+      },
     );
   };
 
@@ -126,7 +134,9 @@ export function ItemsUnicosList() {
     formEditar.setFieldsValue({
       estado_fisico: record.estado_fisico,
       estatus_ubicacion: record.estatus_ubicacion,
-      costo_compra: record.costo_compra ? Number(record.costo_compra) : undefined,
+      costo_compra: record.costo_compra
+        ? Number(record.costo_compra)
+        : undefined,
     });
     setModalEditarOpen(true);
   };
@@ -145,7 +155,7 @@ export function ItemsUnicosList() {
           message.success("Estado del activo actualizado");
           setModalEditarOpen(false);
         },
-      }
+      },
     );
   };
 
@@ -154,7 +164,8 @@ export function ItemsUnicosList() {
     const coincideTexto =
       item.numero_serie.toLowerCase().includes(busqueda.toLowerCase()) ||
       item.insumo_nombre.toLowerCase().includes(busqueda.toLowerCase());
-    const coincideEstatus = !filtroEstatus || item.estatus_ubicacion === filtroEstatus;
+    const coincideEstatus =
+      !filtroEstatus || item.estatus_ubicacion === filtroEstatus;
     return coincideTexto && coincideEstatus;
   });
 
@@ -213,12 +224,21 @@ export function ItemsUnicosList() {
         {...tableProps}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 12, showSizeChanger: true }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
       >
         <Table.Column
           dataIndex="numero_serie"
           title="Número de Serie"
-          render={(sn) => <Tag color="geekblue"><strong>{sn}</strong></Tag>}
+          render={(sn) => (
+            <Tag color="geekblue">
+              <strong>{sn}</strong>
+            </Tag>
+          )}
         />
         <Table.Column dataIndex="insumo_nombre" title="Herramienta / Equipo" />
         <Table.Column
@@ -323,7 +343,12 @@ export function ItemsUnicosList() {
           <Form.Item
             name="numero_serie"
             label="Número de Serie Único (SN)"
-            rules={[{ required: true, message: "Ingresa o escanea el número de serie" }]}
+            rules={[
+              {
+                required: true,
+                message: "Ingresa o escanea el número de serie",
+              },
+            ]}
           >
             <Input placeholder="Ej. MAK-99812-MX" />
           </Form.Item>
@@ -347,7 +372,12 @@ export function ItemsUnicosList() {
               label="Costo Real de Compra (MXN)"
               style={{ flex: 1 }}
             >
-              <InputNumber min={0} step={50} style={{ width: "100%" }} prefix="$" />
+              <InputNumber
+                min={0}
+                step={50}
+                style={{ width: "100%" }}
+                prefix="$"
+              />
             </Form.Item>
           </Space>
 
@@ -393,7 +423,12 @@ export function ItemsUnicosList() {
           </Form.Item>
 
           <Form.Item name="costo_compra" label="Costo de Compra (MXN)">
-            <InputNumber min={0} step={50} style={{ width: "100%" }} prefix="$" />
+            <InputNumber
+              min={0}
+              step={50}
+              style={{ width: "100%" }}
+              prefix="$"
+            />
           </Form.Item>
         </Form>
       </Modal>

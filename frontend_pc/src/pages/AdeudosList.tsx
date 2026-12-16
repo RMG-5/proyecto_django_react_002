@@ -47,6 +47,8 @@ export function AdeudosList() {
   const [procesandoPago, setProcesandoPago] = useState(false);
   const [formSaldar] = Form.useForm();
 
+  const [pageSize, setPageSize] = useState(10);
+
   const cargarAdeudos = useCallback(async () => {
     setCargando(true);
     try {
@@ -69,7 +71,8 @@ export function AdeudosList() {
     setAdeudoSeleccionado(record);
     formSaldar.resetFields();
     formSaldar.setFieldsValue({
-      observaciones: "Liquidado en caja / Descuento vía nómina / No pagado (condonado)",
+      observaciones:
+        "Liquidado en caja / Descuento vía nómina / No pagado (condonado)",
     });
     setModalSaldarOpen(true);
   };
@@ -163,7 +166,12 @@ export function AdeudosList() {
           dataSource={datosFiltrados}
           loading={cargando}
           rowKey="id"
-          pagination={{ pageSize: 10, showSizeChanger: true }}
+          pagination={{
+            pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: ["10", "20", "50"],
+            onShowSizeChange: (_, size) => setPageSize(size),
+          }}
         >
           <Table.Column
             dataIndex="id"
@@ -185,10 +193,7 @@ export function AdeudosList() {
               </div>
             )}
           />
-          <Table.Column 
-            dataIndex="trabajador_nombre" 
-            title="Trabajador" 
-          />
+          <Table.Column dataIndex="trabajador_nombre" title="Trabajador" />
           <Table.Column
             dataIndex="fecha_incidente"
             title="Fecha del Incidente"
@@ -254,7 +259,7 @@ export function AdeudosList() {
                 </Text>
               )
             }
-          />          
+          />
         </Table>
 
         {/* MODAL PARA SALDAR ADEUDO */}

@@ -14,6 +14,7 @@ import {
   Card,
   Alert,
   List,
+  Popconfirm,
   App,
 } from "antd";
 import {
@@ -23,6 +24,9 @@ import {
   SearchOutlined,
   WarningOutlined,
   FileExcelOutlined,
+  UndoOutlined,
+  ToolOutlined,
+  ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import api from "../api/axios";
 
@@ -49,31 +53,47 @@ interface ResguardoEmpleado {
   valor_unitario: string | number;
 }
 
+// Formatea automáticamente a XXX-XXX-XXXX (10 dígitos)
+function formatearTelefono(valor: string): string {
+  const digitos = valor.replace(/\D/g, "").slice(0, 10);
+  if (digitos.length <= 3) return digitos;
+  if (digitos.length <= 6) return `${digitos.slice(0, 3)}-${digitos.slice(3)}`;
+  return `${digitos.slice(0, 3)}-${digitos.slice(3, 6)}-${digitos.slice(6)}`;
+}
+
 export function UsuariosList() {
   const { message } = App.useApp();
   const invalidate = useInvalidate();
 
-  // 1. Tabla principal conectada a GET /api/oficina/usuarios
   const { tableProps } = useTable<UsuarioAdmin>({
     resource: "oficina/usuarios",
     syncWithLocation: false,
   });
 
-  // 2. Mutaciones de Refine
   const { mutate: crearUsuario, isPending: creando } = useCreate();
   const { mutate: actualizarUsuario, isPending: actualizando } = useUpdate();
 
-  // Filtros en pantalla
   const [busqueda, setBusqueda] = useState("");
   const [filtroRol, setFiltroRol] = useState<string | null>(null);
   const [soloActivos, setSoloActivos] = useState<boolean>(true);
+  const [pageSize, setPageSize] = useState(12);
 
-  // Modal Alta / Edición de Usuario
+  // Modal Alta / Edición
   const [modalCrudOpen, setModalCrudOpen] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<UsuarioAdmin | null>(
     null,
   );
   const [formCrud] = Form.useForm();
+
+  // Modal Auditoría de Resguardo (Generar Adeudo / Rotura desde Oficina)
+  const [modalResguardoOpen, setModalResguardoOpen] = useState(false);
+  const [usuarioAuditar, setUsuarioAuditar] = useState<UsuarioAdmin | null>(
+    null,
+  );
+  const [resguardosAuditar, setResguardosAuditar] = useState<
+    ResguardoEmpleado[]
+  >([]);
+  const [cargandoAuditoria, setCargandoAuditoria] = useState(false);
 
   // Modal Protocolo de Baja Laboral
   const [modalBajaOpen, setModalBajaOpen] = useState(false);
@@ -82,15 +102,24 @@ export function UsuariosList() {
   const [cargandoResguardos, setCargandoResguardos] = useState(false);
   const [procesandoBaja, setProcesandoBaja] = useState(false);
 
-  // Abrir modal para crear
   const abrirCrear = () => {
     setUsuarioEditando(null);
     formCrud.resetFields();
-    formCrud.setFieldsValue({ rol: "TRABAJADOR" });
+    setTimeout(() => {
+      formCrud.setFieldsValue({
+        username: "",
+        password: "",
+        first_name: "",
+        last_name: "",
+        email: "",
+        telefono: "",
+        numero_empleado: "",
+        rol: "TRABAJADOR",
+      });
+    }, 0);
     setModalCrudOpen(true);
   };
 
-  // Abrir modal para editar
   const abrirEditar = (record: UsuarioAdmin) => {
     setUsuarioEditando(record);
     formCrud.setFieldsValue({
@@ -99,14 +128,13 @@ export function UsuariosList() {
       last_name: record.last_name,
       email: record.email,
       rol: record.rol,
-      telefono: record.telefono,
+      telefono: record.telefono ? formatearTelefono(record.telefono) : "",
       numero_empleado: record.numero_empleado,
-      password: "", // Vacío: solo se envía si el admin escribe una nueva clave
+      password: "",
     });
     setModalCrudOpen(true);
   };
 
-  // Guardar Alta o Edición
   const guardarUsuario = (values: any) => {
     if (usuarioEditando) {
       const payload: any = {
@@ -169,7 +197,72 @@ export function UsuariosList() {
     }
   };
 
-  // Iniciar Protocolo de Baja: consulta primero si tiene herramienta asignada
+  const reactivarUsuario = async (id: number) => {
+    try {
+      await api.post(`/oficina/usuarios/${id}/reactivar`);
+      message.success("Empleado reactivado correctamente");
+      invalidate({ resource: "oficina/usuarios", invalidates: ["list"] });
+    } catch {
+      message.error("No se pudo reactivar al usuario");
+    }
+  };
+
+  // Auditoría de resguardo desde oficina (para detectar faltantes en inventario)
+  const abrirAuditoriaResguardo = async (record: UsuarioAdmin) => {
+    setUsuarioAuditar(record);
+    setResguardosAuditar([]);
+    setModalResguardoOpen(true);
+    setCargandoAuditoria(true);
+    try {
+      const { data } = await api.get<ResguardoEmpleado[]>(
+        `/trabajadores/${record.id}/resguardo`,
+      );
+      setResguardosAuditar(data);
+    } catch {
+      message.error("No se pudo consultar el resguardo del empleado");
+    } finally {
+      setCargandoAuditoria(false);
+    }
+  };
+
+  const reportarPerdidaOficina = async (resguardoId: number) => {
+    if (!usuarioAuditar) return;
+    try {
+      await api.post("/adeudos/reportar-perdida", {
+        resguardo_id: resguardoId,
+        observaciones: "Faltante detectado en auditoría física desde oficina",
+      });
+      message.warning(
+        "Extravío registrado. Se generó el adeudo y se activó la alerta.",
+      );
+      await abrirAuditoriaResguardo(usuarioAuditar);
+      invalidate({ resource: "oficina/usuarios", invalidates: ["list"] });
+    } catch (err: any) {
+      message.error(
+        err.response?.data?.detail || "Error al registrar extravío",
+      );
+    }
+  };
+
+  const reportarRoturaOficina = async (item: ResguardoEmpleado) => {
+    if (!usuarioAuditar) return;
+    try {
+      await api.post("/bajas/reportar-rotura", {
+        resguardo_id: item.id,
+        cantidad: item.cantidad,
+        motivo: "Baja por deterioro/rotura registrada en revisión de oficina",
+      });
+      message.success(
+        "Herramienta dada de baja por deterioro y liberada del resguardo.",
+      );
+      await abrirAuditoriaResguardo(usuarioAuditar);
+    } catch (err: any) {
+      message.error(
+        err.response?.data?.detail || "Error al registrar baja por rotura",
+      );
+    }
+  };
+
   const abrirProtocoloBaja = async (record: UsuarioAdmin) => {
     setUsuarioBaja(record);
     setResguardosBaja([]);
@@ -187,7 +280,6 @@ export function UsuariosList() {
     }
   };
 
-  // Ejecutar Baja Definitiva (desactiva usuario y convierte no devueltos en adeudos)
   const confirmarBaja = async () => {
     if (!usuarioBaja) return;
     setProcesandoBaja(true);
@@ -197,7 +289,7 @@ export function UsuariosList() {
       );
       if (adeudosGenerados.length > 0) {
         message.warning(
-          `Baja procesada. Se generaron ${adeudosGenerados.length} adeudo(s) por equipo no devuelto.`,
+          `Baja procesada. Se generaron ${adeudosGenerados.length} adeudo(s) y se cancelaron órdenes pendientes.`,
         );
       } else {
         message.success("Baja procesada sin adeudos pendientes.");
@@ -211,7 +303,6 @@ export function UsuariosList() {
     }
   };
 
-  // Descargar Excel de resguardos de un trabajador específico
   const descargarResguardoExcel = async (trabajador: UsuarioAdmin) => {
     try {
       const response = await api.get(
@@ -230,7 +321,6 @@ export function UsuariosList() {
     }
   };
 
-  // Filtrado combinado
   const datosFiltrados = (tableProps.dataSource || []).filter((u) => {
     const nombreCompleto = `${u.first_name} ${u.last_name} ${u.username} ${
       u.numero_empleado || ""
@@ -243,7 +333,6 @@ export function UsuariosList() {
 
   return (
     <Card>
-      {/* CABECERA Y FILTROS */}
       <div
         style={{
           display: "flex",
@@ -280,7 +369,7 @@ export function UsuariosList() {
             ]}
           />
           <Select
-            style={{ width: 150 }}
+            style={{ width: 165 }}
             value={soloActivos}
             onChange={(val) => setSoloActivos(val)}
             options={[
@@ -298,12 +387,16 @@ export function UsuariosList() {
         </Space>
       </div>
 
-      {/* TABLA DE PERSONAL */}
       <Table
-        {...tableProps}
+        loading={tableProps.loading}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 9, showSizeChanger: true }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "12", "25", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
       >
         <Table.Column
           dataIndex="numero_empleado"
@@ -311,7 +404,6 @@ export function UsuariosList() {
           width={100}
           render={(num) => num || "—"}
         />
-
         <Table.Column
           title="Nombre Completo"
           render={(_, record: UsuarioAdmin) => (
@@ -328,11 +420,10 @@ export function UsuariosList() {
             </div>
           )}
         />
-
         <Table.Column
           dataIndex="rol"
           title="Rol"
-          width={160}
+          width={150}
           render={(rol) => {
             const mapa: Record<string, { color: string; texto: string }> = {
               ADMINISTRADOR: { color: "purple", texto: "Administrador" },
@@ -343,7 +434,6 @@ export function UsuariosList() {
             return <Tag color={info.color}>{info.texto}</Tag>;
           }}
         />
-
         <Table.Column
           title="Estatus / Adeudos"
           width={210}
@@ -354,7 +444,6 @@ export function UsuariosList() {
               ) : (
                 <Tag color="default">Baja / Inactivo</Tag>
               )}
-
               {record.tiene_adeudos_pendientes && (
                 <Tag color="error" icon={<WarningOutlined />}>
                   <strong>Con Adeudo</strong>
@@ -363,13 +452,18 @@ export function UsuariosList() {
             </Space>
           )}
         />
-
         <Table.Column
           title="Acciones"
           align="center"
-          width={160}
+          width={210}
           render={(_, record: UsuarioAdmin) => (
             <Space>
+              <Button
+                size="small"
+                icon={<ToolOutlined />}
+                title="Auditar resguardo / Reportar pérdida o rotura"
+                onClick={() => abrirAuditoriaResguardo(record)}
+              />
               <Button
                 size="small"
                 icon={<FileExcelOutlined />}
@@ -382,7 +476,7 @@ export function UsuariosList() {
                 title="Editar empleado o contraseña"
                 onClick={() => abrirEditar(record)}
               />
-              {record.is_active && (
+              {record.is_active ? (
                 <Button
                   size="small"
                   danger
@@ -390,15 +484,26 @@ export function UsuariosList() {
                   title="Procesar baja laboral"
                   onClick={() => abrirProtocoloBaja(record)}
                 />
+              ) : (
+                <Popconfirm
+                  title="¿Reactivar a este empleado?"
+                  onConfirm={() => reactivarUsuario(record.id)}
+                >
+                  <Button
+                    size="small"
+                    type="primary"
+                    ghost
+                    icon={<UndoOutlined />}
+                    title="Reactivar empleado"
+                  />
+                </Popconfirm>
               )}
             </Space>
           )}
         />
       </Table>
 
-      {/* =========================================================
-          MODAL 1: ALTA / EDICIÓN DE EMPLEADO
-          ========================================================= */}
+      {/* MODAL 1: ALTA / EDICIÓN DE EMPLEADO */}
       <Modal
         title={
           usuarioEditando
@@ -413,18 +518,28 @@ export function UsuariosList() {
         cancelText="Cancelar"
         destroyOnClose
       >
-        <Form form={formCrud} layout="vertical" onFinish={guardarUsuario}>
+        <Form
+          form={formCrud}
+          layout="vertical"
+          onFinish={guardarUsuario}
+          autoComplete="off"
+        >
           <Space style={{ display: "flex" }} size="middle">
             <Form.Item
               name="username"
               label="Usuario de Acceso"
               rules={[
                 { required: true, message: "Escribe un nombre de usuario" },
+                {
+                  pattern: /^[\w.@+-]+$/,
+                  message: "Solo letras, números y @/./+/-/_ (sin espacios)",
+                },
               ]}
               style={{ flex: 1 }}
             >
               <Input
                 disabled={Boolean(usuarioEditando)}
+                autoComplete="off"
                 placeholder="Ej. jperez"
               />
             </Form.Item>
@@ -464,8 +579,27 @@ export function UsuariosList() {
               />
             </Form.Item>
 
-            <Form.Item name="telefono" label="Teléfono" style={{ flex: 1 }}>
-              <Input placeholder="443 000 0000" />
+            <Form.Item
+              name="telefono"
+              label="Teléfono (10 dígitos)"
+              rules={[
+                {
+                  pattern: /^(\d{3}-\d{3}-\d{4})?$/,
+                  message: "Formato requerido: 443-123-4567",
+                },
+              ]}
+              style={{ flex: 1 }}
+            >
+              <Input
+                placeholder="443-000-0000"
+                maxLength={12}
+                onChange={(e) =>
+                  formCrud.setFieldValue(
+                    "telefono",
+                    formatearTelefono(e.target.value),
+                  )
+                }
+              />
             </Form.Item>
           </Space>
 
@@ -478,22 +612,109 @@ export function UsuariosList() {
             label={
               usuarioEditando
                 ? "Nueva Contraseña (dejar vacío para no cambiar)"
-                : "Contraseña Inicial"
+                : "Contraseña Inicial (mín. 8 caracteres, no común)"
             }
             rules={
               usuarioEditando
                 ? []
-                : [{ required: true, message: "Asigna una contraseña inicial" }]
+                : [
+                    {
+                      required: true,
+                      message: "Asigna una contraseña inicial",
+                    },
+                    { min: 8, message: "Debe tener al menos 8 caracteres" },
+                  ]
             }
           >
-            <Input.Password placeholder="••••••••" />
+            <Input.Password
+              autoComplete="new-password"
+              placeholder="••••••••"
+            />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* =========================================================
-          MODAL 2: PROTOCOLO DE BAJA LABORAL
-          ========================================================= */}
+      {/* MODAL 2: AUDITORÍA DE RESGUARDO (GENERAR ADEUDO POR EXTRAVÍO / ROTURA) */}
+      <Modal
+        title={`Equipo Bajo Resguardo: ${
+          usuarioAuditar?.first_name || usuarioAuditar?.username || ""
+        }`}
+        open={modalResguardoOpen}
+        onCancel={() => setModalResguardoOpen(false)}
+        footer={[
+          <Button key="cerrar" onClick={() => setModalResguardoOpen(false)}>
+            Cerrar
+          </Button>,
+        ]}
+        width={650}
+      >
+        {cargandoAuditoria ? (
+          <Text type="secondary">Consultando inventario asignado...</Text>
+        ) : resguardosAuditar.length === 0 ? (
+          <Alert
+            type="info"
+            showIcon
+            message="Sin equipo asignado"
+            description="Este empleado no tiene herramientas o materiales bajo su resguardo actualmente."
+          />
+        ) : (
+          <List
+            bordered
+            dataSource={resguardosAuditar}
+            renderItem={(item) => (
+              <List.Item
+                actions={[
+                  <Popconfirm
+                    key="rotura"
+                    title="¿Dar de baja por rotura?"
+                    description="Se libera el resguardo sin generar cobro al trabajador."
+                    okText="Sí, baja rotura"
+                    cancelText="Cancelar"
+                    onConfirm={() => reportarRoturaOficina(item)}
+                  >
+                    <Button size="small">Baja Rotura</Button>
+                  </Popconfirm>,
+                  <Popconfirm
+                    key="perdida"
+                    title="¿Reportar extravío y cargar adeudo?"
+                    description={`Se generará un adeudo por $${Number(
+                      item.valor_unitario,
+                    ).toLocaleString("es-MX")} MXN y se activará alerta roja.`}
+                    okText="Sí, generar adeudo"
+                    okButtonProps={{ danger: true }}
+                    cancelText="Cancelar"
+                    onConfirm={() => reportarPerdidaOficina(item.id)}
+                  >
+                    <Button
+                      size="small"
+                      danger
+                      icon={<ExclamationCircleOutlined />}
+                    >
+                      Extravío (Adeudo)
+                    </Button>
+                  </Popconfirm>,
+                ]}
+              >
+                <List.Item.Meta
+                  title={
+                    <span>
+                      <strong>{item.cantidad}x</strong> {item.insumo_nombre}{" "}
+                      {item.numero_serie && (
+                        <Tag color="blue">SN: {item.numero_serie}</Tag>
+                      )}
+                    </span>
+                  }
+                  description={`Valor unitario: $${Number(
+                    item.valor_unitario,
+                  ).toLocaleString("es-MX")} MXN`}
+                />
+              </List.Item>
+            )}
+          />
+        )}
+      </Modal>
+
+      {/* MODAL 3: PROTOCOLO DE BAJA LABORAL */}
       <Modal
         title={`Protocolo de Baja: ${
           usuarioBaja?.first_name || usuarioBaja?.username || ""
@@ -515,9 +736,8 @@ export function UsuariosList() {
               type="warning"
               showIcon
               message="¡Atención! Este trabajador aún tiene equipo sin devolver"
-              description="Si confirmas la baja ahora, las herramientas listadas abajo se darán de baja por pérdida y se cargarán automáticamente como adeudo financiero al trabajador. Si las entregó físicamente, registra primero su Devolución en ventanilla."
+              description="Si confirmas la baja ahora, las herramientas listadas abajo se darán de baja por pérdida y se cargarán automáticamente como adeudo financiero al trabajador."
             />
-
             <List
               size="small"
               bordered
@@ -540,7 +760,7 @@ export function UsuariosList() {
             type="success"
             showIcon
             message="Trabajador limpio de resguardos"
-            description="No tiene herramientas pendientes por entregar. Su cuenta pasará a estado Inactivo conservando su historial de auditoría."
+            description="No tiene herramientas pendientes por entregar. Su cuenta pasará a estado Inactivo conservando su historial."
           />
         )}
       </Modal>

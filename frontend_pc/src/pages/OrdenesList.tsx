@@ -11,9 +11,9 @@ import {
   Input,
   InputNumber,
   Select,
+  Popconfirm,
   Typography,
   Card,
-  Image,
   Divider,
   App,
 } from "antd";
@@ -21,8 +21,10 @@ import {
   PlusOutlined,
   CheckOutlined,
   CloseOutlined,
+  StopOutlined,
   EyeOutlined,
   MinusCircleOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import api from "../api/axios";
 import type { Insumo } from "./InsumosList";
@@ -43,8 +45,10 @@ interface DetalleOrden {
 export interface OrdenOficina {
   id: number;
   folio: string;
+  creado_por_id: number | null;
+  creado_por_nombre: string | null;
   tipo_movimiento: "ENTREGA" | "DEVOLUCION" | "TRASPASO" | "REEMPLAZO_ROTURA";
-  estatus: "PENDIENTE" | "APROBADA" | "COMPLETADA" | "RECHAZADA";
+  estatus: "PENDIENTE" | "APROBADA" | "COMPLETADA" | "RECHAZADA" | "CANCELADA";
   trabajador_origen_id: number | null;
   trabajador_origen_nombre: string | null;
   trabajador_destino_id: number | null;
@@ -69,13 +73,11 @@ export function OrdenesList() {
   const { message } = App.useApp();
   const invalidate = useInvalidate();
 
-  // 1. Tabla principal conectada a GET /api/oficina/ordenes
   const { tableProps } = useTable<OrdenOficina>({
     resource: "oficina/ordenes",
     syncWithLocation: false,
   });
 
-  // 2. Catálogos auxiliares para el modal de Nueva Orden
   const { query: usuariosQuery } = useList<UsuarioOpcion>({
     resource: "oficina/usuarios",
     pagination: { mode: "off" },
@@ -96,28 +98,28 @@ export function OrdenesList() {
   });
   const listaInsumos = insumosQuery.data?.data || [];
 
-  // Filtros en pantalla
+  // Filtros y Paginación
+  const [busqueda, setBusqueda] = useState("");
   const [filtroEstatus, setFiltroEstatus] = useState<string | null>(null);
+  const [filtroTipo, setFiltroTipo] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(12);
 
-  // Modal Nueva Orden (Entrega / Kit)
+  // Modales independientes
   const [modalCrearOpen, setModalCrearOpen] = useState(false);
   const [guardandoOrden, setGuardandoOrden] = useState(false);
   const [formCrear] = Form.useForm();
 
-  // Modal Rechazar Solicitud
   const [modalRechazoOpen, setModalRechazoOpen] = useState(false);
   const [ordenRechazar, setOrdenRechazar] = useState<OrdenOficina | null>(null);
   const [procesandoAccion, setProcesandoAccion] = useState(false);
   const [formRechazo] = Form.useForm();
 
-  // Modal Ver Evidencia Fotográfica
   const [fotoModalUrl, setFotoModalUrl] = useState<string | null>(null);
 
   const refrescar = () => {
     invalidate({ resource: "oficina/ordenes", invalidates: ["list"] });
   };
 
-  // Aprobar solicitud pendiente del trabajador
   const aprobarOrden = async (ordenId: number) => {
     setProcesandoAccion(true);
     try {
@@ -135,7 +137,23 @@ export function OrdenesList() {
     }
   };
 
-  // Abrir modal de rechazo
+  const cancelarOrden = async (ordenId: number) => {
+    setProcesandoAccion(true);
+    try {
+      await api.post(`/ordenes/${ordenId}/cancelar`, {
+        motivo_cancelacion: "Cancelada desde oficina",
+      });
+      message.info(`Orden #${ordenId} cancelada`);
+      refrescar();
+    } catch (err: any) {
+      message.error(
+        err.response?.data?.detail || "No se pudo cancelar la orden",
+      );
+    } finally {
+      setProcesandoAccion(false);
+    }
+  };
+
   const abrirRechazo = (orden: OrdenOficina) => {
     setOrdenRechazar(orden);
     formRechazo.resetFields();
@@ -159,7 +177,6 @@ export function OrdenesList() {
     }
   };
 
-  // Crear nueva orden directa desde oficina (Kits y/o Insumos sueltos)
   const abrirCrearOrden = () => {
     formCrear.resetFields();
     formCrear.setFieldsValue({
@@ -192,7 +209,7 @@ export function OrdenesList() {
         kits_ids: kitsSeleccionados,
         items_solicitados: itemsLimpios,
         motivo: values.motivo || "Asignación generada desde oficina",
-        auto_aprobar: true, // Sale lista para despachar en celular del almacenista
+        auto_aprobar: true,
       });
 
       message.success("Orden creada y enviada al almacenista");
@@ -205,13 +222,18 @@ export function OrdenesList() {
     }
   };
 
-  const datosFiltrados = (tableProps.dataSource || []).filter(
-    (o) => !filtroEstatus || o.estatus === filtroEstatus,
-  );
+  const datosFiltrados = (tableProps.dataSource || []).filter((o) => {
+    const texto = `#${o.id} ${o.trabajador_origen_nombre || ""} ${
+      o.trabajador_destino_nombre || ""
+    }`.toLowerCase();
+    const coincideTexto = texto.includes(busqueda.toLowerCase());
+    const coincideEstatus = !filtroEstatus || o.estatus === filtroEstatus;
+    const coincideTipo = !filtroTipo || o.tipo_movimiento === filtroTipo;
+    return coincideTexto && coincideEstatus && coincideTipo;
+  });
 
   return (
     <Card>
-      {/* CABECERA Y FILTROS */}
       <div
         style={{
           display: "flex",
@@ -227,10 +249,31 @@ export function OrdenesList() {
         </Title>
 
         <Space wrap>
+          <Input
+            placeholder="Buscar orden o trabajador..."
+            prefix={<SearchOutlined />}
+            allowClear
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            style={{ width: 210 }}
+          />
           <Select
             allowClear
-            placeholder="Filtrar por estatus"
-            style={{ width: 200 }}
+            placeholder="Tipo movimiento"
+            style={{ width: 165 }}
+            value={filtroTipo}
+            onChange={(val) => setFiltroTipo(val || null)}
+            options={[
+              { value: "ENTREGA", label: "Entrega" },
+              { value: "DEVOLUCION", label: "Devolución" },
+              { value: "TRASPASO", label: "Traspaso" },
+              { value: "REEMPLAZO_ROTURA", label: "Reemplazo Rotura" },
+            ]}
+          />
+          <Select
+            allowClear
+            placeholder="Estatus"
+            style={{ width: 185 }}
             value={filtroEstatus}
             onChange={(val) => setFiltroEstatus(val || null)}
             options={[
@@ -238,6 +281,7 @@ export function OrdenesList() {
               { value: "APROBADA", label: "Aprobada (En Almacén)" },
               { value: "COMPLETADA", label: "Completada y Firmada" },
               { value: "RECHAZADA", label: "Rechazada" },
+              { value: "CANCELADA", label: "Cancelada" },
             ]}
           />
           <Button
@@ -250,12 +294,16 @@ export function OrdenesList() {
         </Space>
       </div>
 
-      {/* TABLA PRINCIPAL DE ÓRDENES */}
       <Table
-        {...tableProps}
+        loading={tableProps.loading}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 12, showSizeChanger: true }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "12", "25", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
       >
         <Table.Column
           dataIndex="id"
@@ -263,11 +311,10 @@ export function OrdenesList() {
           width={80}
           render={(id) => <strong>#{id}</strong>}
         />
-
         <Table.Column
           dataIndex="tipo_movimiento"
           title="Tipo"
-          width={160}
+          width={150}
           render={(tipo) => {
             const mapa: Record<string, { color: string; texto: string }> = {
               ENTREGA: { color: "blue", texto: "Entrega" },
@@ -279,7 +326,6 @@ export function OrdenesList() {
             return <Tag color={info.color}>{info.texto}</Tag>;
           }}
         />
-
         <Table.Column
           title="Trabajador(es)"
           render={(_, record: OrdenOficina) => (
@@ -299,10 +345,9 @@ export function OrdenesList() {
             </div>
           )}
         />
-
         <Table.Column
           dataIndex="detalles"
-          title="Insumos Solicitados"
+          title="Insumos"
           render={(detalles: DetalleOrden[]) => (
             <Space wrap size={[4, 4]}>
               {detalles?.map((d) => (
@@ -314,7 +359,6 @@ export function OrdenesList() {
             </Space>
           )}
         />
-
         <Table.Column
           dataIndex="motivo"
           title="Motivo / Evidencia"
@@ -335,61 +379,74 @@ export function OrdenesList() {
             </Space>
           )}
         />
-
         <Table.Column
           dataIndex="estatus"
           title="Estatus"
-          width={145}
+          width={140}
           render={(est) => {
             const mapa: Record<string, { color: string; texto: string }> = {
               PENDIENTE: { color: "warning", texto: "Pendiente" },
               APROBADA: { color: "processing", texto: "En Almacén" },
               COMPLETADA: { color: "success", texto: "Completada" },
               RECHAZADA: { color: "error", texto: "Rechazada" },
+              CANCELADA: { color: "default", texto: "Cancelada" },
             };
             const info = mapa[est] || { color: "default", texto: est };
             return <Tag color={info.color}>{info.texto}</Tag>;
           }}
         />
-
         <Table.Column
           title="Acciones"
           align="center"
-          width={150}
-          render={(_, record: OrdenOficina) =>
-            record.estatus === "PENDIENTE" ? (
-              <Space>
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<CheckOutlined />}
-                  loading={procesandoAccion}
-                  title="Aprobar solicitud"
-                  onClick={() => aprobarOrden(record.id)}
+          width={180}
+          render={(_, record: OrdenOficina) => {
+            if (record.estatus === "PENDIENTE") {
+              return (
+                <Space>
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<CheckOutlined />}
+                    loading={procesandoAccion}
+                    onClick={() => aprobarOrden(record.id)}
+                  >
+                    Aprobar
+                  </Button>
+                  <Button
+                    size="small"
+                    danger
+                    icon={<CloseOutlined />}
+                    title="Rechazar solicitud"
+                    onClick={() => abrirRechazo(record)}
+                  />
+                </Space>
+              );
+            }
+            if (record.estatus === "APROBADA") {
+              return (
+                <Popconfirm
+                  title="¿Cancelar esta orden?"
+                  description="Se retirará de la ventanilla del almacenista."
+                  okText="Sí, cancelar"
+                  cancelText="No"
+                  onConfirm={() => cancelarOrden(record.id)}
                 >
-                  Aprobar
-                </Button>
-                <Button
-                  size="small"
-                  danger
-                  icon={<CloseOutlined />}
-                  loading={procesandoAccion}
-                  title="Rechazar solicitud"
-                  onClick={() => abrirRechazo(record)}
-                />
-              </Space>
-            ) : (
+                  <Button size="small" danger icon={<StopOutlined />}>
+                    Cancelar
+                  </Button>
+                </Popconfirm>
+              );
+            }
+            return (
               <Text type="secondary" style={{ fontSize: 12 }}>
                 {new Date(record.fecha_creacion).toLocaleDateString("es-MX")}
               </Text>
-            )
-          }
+            );
+          }}
         />
       </Table>
 
-      {/* =========================================================
-          MODAL 1: GENERAR NUEVA ORDEN (ASIGNACIÓN DE KITS / INSUMOS)
-          ========================================================= */}
+      {/* MODAL 1: CREAR NUEVA ORDEN */}
       <Modal
         title="Nueva Orden de Movimiento (Despacho Inmediato)"
         open={modalCrearOpen}
@@ -530,58 +587,54 @@ export function OrdenesList() {
           >
             <Input.TextArea rows={2} placeholder="Escribe observaciones..." />
           </Form.Item>
-
-          {/* =========================================================
-              MODAL 2: RECHAZAR SOLICITUD DEL TRABAJADOR
-              ========================================================= */}
-          <Modal
-            title={`Rechazar Solicitud #${ordenRechazar?.id || ""}`}
-            open={modalRechazoOpen}
-            onCancel={() => setModalRechazoOpen(false)}
-            onOk={() => formRechazo.submit()}
-            confirmLoading={procesandoAccion}
-            okText="Confirmar Rechazo"
-            okButtonProps={{ danger: true }}
-            cancelText="Cancelar"
-            destroyOnClose
-          >
-            <Form form={formRechazo} layout="vertical">
-              <Form.Item
-                name="motivo_rechazo"
-                label="Motivo del rechazo (Visible para el trabajador)"
-                rules={[
-                  { required: true, message: "Indica el motivo del rechazo" },
-                ]}
-              >
-                <Input.TextArea
-                  rows={3}
-                  placeholder="Ej. El trabajador ya cuenta con este equipo asignado o falta autorización..."
-                />
-              </Form.Item>
-            </Form>
-          </Modal>
-
-          {/* =========================================================
-              MODAL 3: VISOR DE EVIDENCIA FOTOGRÁFICA
-              ========================================================= */}
-          <Modal
-            title="Evidencia Adjunta por Trabajador"
-            open={Boolean(fotoModalUrl)}
-            onCancel={() => setFotoModalUrl(null)}
-            footer={null}
-            centered
-          >
-            {fotoModalUrl && (
-              <div style={{ textAlign: "center" }}>
-                <img
-                  src={fotoModalUrl}
-                  alt="Evidencia adjunta"
-                  style={{ maxWidth: "100%", maxHeight: "70vh" }}
-                />
-              </div>
-            )}
-          </Modal>
         </Form>
+      </Modal>
+
+      {/* MODAL 2: RECHAZAR SOLICITUD DEL TRABAJADOR */}
+      <Modal
+        title={`Rechazar Solicitud #${ordenRechazar?.id || ""}`}
+        open={modalRechazoOpen}
+        onCancel={() => setModalRechazoOpen(false)}
+        onOk={() => formRechazo.submit()}
+        confirmLoading={procesandoAccion}
+        okText="Confirmar Rechazo"
+        okButtonProps={{ danger: true }}
+        cancelText="Cancelar"
+        destroyOnClose
+      >
+        <Form form={formRechazo} layout="vertical" onFinish={confirmarRechazo}>
+          <Form.Item
+            name="motivo_rechazo"
+            label="Motivo del rechazo (Visible para el trabajador)"
+            rules={[
+              { required: true, message: "Indica el motivo del rechazo" },
+            ]}
+          >
+            <Input.TextArea
+              rows={3}
+              placeholder="Ej. El trabajador ya cuenta con este equipo asignado..."
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* MODAL 3: VISOR DE EVIDENCIA FOTOGRÁFICA */}
+      <Modal
+        title="Evidencia Adjunta por Trabajador"
+        open={Boolean(fotoModalUrl)}
+        onCancel={() => setFotoModalUrl(null)}
+        footer={null}
+        centered
+      >
+        {fotoModalUrl && (
+          <div style={{ textAlign: "center" }}>
+            <img
+              src={fotoModalUrl}
+              alt="Evidencia adjunta"
+              style={{ maxWidth: "100%", maxHeight: "70vh" }}
+            />
+          </div>
+        )}
       </Modal>
     </Card>
   );

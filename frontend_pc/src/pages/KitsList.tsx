@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTable } from "@refinedev/antd";
-import { useCreate, useUpdate, useList } from "@refinedev/core";
+import { useCreate, useUpdate, useDelete, useList } from "@refinedev/core";
 import {
   Table,
   Button,
@@ -11,6 +11,7 @@ import {
   Input,
   InputNumber,
   Select,
+  Popconfirm,
   Typography,
   Card,
   App,
@@ -19,6 +20,7 @@ import {
 import {
   PlusOutlined,
   EditOutlined,
+  DeleteOutlined,
   MinusCircleOutlined,
   AppstoreAddOutlined,
   SearchOutlined,
@@ -45,29 +47,27 @@ export interface Kit {
 export function KitsList() {
   const { message } = App.useApp();
 
-  // 1. Tabla principal conectada a GET /api/oficina/kits
   const { tableProps } = useTable<Kit>({
     resource: "oficina/kits",
     syncWithLocation: false,
   });
 
-  // 2. Cargar catálogo de insumos activos para el selector del modal
   const { query: insumosQuery } = useList<Insumo>({
     resource: "oficina/insumos",
     pagination: { mode: "off" },
   });
   const listaInsumos = insumosQuery.data?.data || [];
 
-  // 3. Mutaciones de Refine
   const { mutate: crearKit, isPending: creando } = useCreate();
   const { mutate: actualizarKit, isPending: actualizando } = useUpdate();
+  const { mutate: eliminarKit } = useDelete();
 
   const [busqueda, setBusqueda] = useState("");
+  const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [kitEditando, setKitEditando] = useState<Kit | null>(null);
   const [form] = Form.useForm();
 
-  // Abrir modal para crear nuevo Kit
   const abrirCrear = () => {
     setKitEditando(null);
     form.resetFields();
@@ -78,7 +78,6 @@ export function KitsList() {
     setModalOpen(true);
   };
 
-  // Abrir modal para editar Kit existente
   const abrirEditar = (record: Kit) => {
     setKitEditando(record);
     form.setFieldsValue({
@@ -93,7 +92,6 @@ export function KitsList() {
     setModalOpen(true);
   };
 
-  // Guardar Kit (Alta o Edición)
   const guardarKit = (values: any) => {
     const itemsLimpios = (values.items || []).filter(
       (i: any) => i && i.insumo_id && i.cantidad > 0
@@ -104,7 +102,6 @@ export function KitsList() {
       return;
     }
 
-    // Evitar insumos duplicados en el mismo Kit (el modelo tiene unique_together)
     const idsUnicos = new Set(itemsLimpios.map((i: any) => i.insumo_id));
     if (idsUnicos.size !== itemsLimpios.length) {
       message.error("No repitas el mismo insumo en dos renglones; suma su cantidad en uno solo.");
@@ -120,11 +117,7 @@ export function KitsList() {
 
     if (kitEditando) {
       actualizarKit(
-        {
-          resource: "oficina/kits",
-          id: kitEditando.id,
-          values: payload,
-        },
+        { resource: "oficina/kits", id: kitEditando.id, values: payload },
         {
           onSuccess: () => {
             message.success("Kit actualizado correctamente");
@@ -134,10 +127,7 @@ export function KitsList() {
       );
     } else {
       crearKit(
-        {
-          resource: "oficina/kits",
-          values: payload,
-        },
+        { resource: "oficina/kits", values: payload },
         {
           onSuccess: () => {
             message.success("Kit creado exitosamente");
@@ -154,7 +144,6 @@ export function KitsList() {
 
   return (
     <Card>
-      {/* CABECERA */}
       <div
         style={{
           display: "flex",
@@ -178,22 +167,22 @@ export function KitsList() {
             onChange={(e) => setBusqueda(e.target.value)}
             style={{ width: 220 }}
           />
-          <Button
-            type="primary"
-            icon={<AppstoreAddOutlined />}
-            onClick={abrirCrear}
-          >
+          <Button type="primary" icon={<AppstoreAddOutlined />} onClick={abrirCrear}>
             Nuevo Kit
           </Button>
         </Space>
       </div>
 
-      {/* TABLA DE KITS */}
       <Table
-        {...tableProps}
+        loading={tableProps.loading}
         dataSource={datosFiltrados}
         rowKey="id"
-        pagination={{ pageSize: 10 }}
+        pagination={{
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50"],
+          onShowSizeChange: (_, size) => setPageSize(size),
+        }}
       >
         <Table.Column dataIndex="id" title="ID" width={65} />
         <Table.Column
@@ -204,9 +193,7 @@ export function KitsList() {
             <div>
               <strong>{val}</strong>
               {record.descripcion && (
-                <div style={{ fontSize: 12, color: "#8c8c8c" }}>
-                  {record.descripcion}
-                </div>
+                <div style={{ fontSize: 12, color: "#8c8c8c" }}>{record.descripcion}</div>
               )}
             </div>
           )}
@@ -227,22 +214,34 @@ export function KitsList() {
         <Table.Column
           title="Acciones"
           align="center"
-          width={110}
+          width={140}
           render={(_, record: Kit) => (
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => abrirEditar(record)}
-            >
-              Editar
-            </Button>
+            <Space>
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                title="Editar kit"
+                onClick={() => abrirEditar(record)}
+              />
+              <Popconfirm
+                title="¿Eliminar este Kit?"
+                description="Esta acción no afecta las órdenes ya entregadas."
+                okText="Sí, eliminar"
+                cancelText="Cancelar"
+                onConfirm={() =>
+                  eliminarKit(
+                    { resource: "oficina/kits", id: record.id },
+                    { onSuccess: () => message.success("Kit eliminado") }
+                  )
+                }
+              >
+                <Button size="small" danger icon={<DeleteOutlined />} title="Eliminar kit" />
+              </Popconfirm>
+            </Space>
           )}
         />
       </Table>
 
-      {/* =========================================================
-          MODAL: CONSTRUCTOR DINÁMICO DE KITS
-          ========================================================= */}
       <Modal
         title={kitEditando ? `Editar Kit: ${kitEditando.nombre}` : "Crear Nuevo Kit"}
         open={modalOpen}
@@ -275,11 +274,7 @@ export function KitsList() {
             {(fields, { add, remove }) => (
               <>
                 {fields.map(({ key, name, ...restField }) => (
-                  <Space
-                    key={key}
-                    style={{ display: "flex", marginBottom: 8 }}
-                    align="baseline"
-                  >
+                  <Space key={key} style={{ display: "flex", marginBottom: 8 }} align="baseline">
                     <Form.Item
                       {...restField}
                       name={[name, "insumo_id"]}
@@ -292,9 +287,7 @@ export function KitsList() {
                         optionFilterProp="label"
                         options={listaInsumos.map((ins) => ({
                           value: ins.id,
-                          label: `${ins.nombre} (${
-                            ins.tipo_control === "SERIE" ? "Serie" : "Cant."
-                          })`,
+                          label: `${ins.nombre} (${ins.tipo_control === "SERIE" ? "Serie" : "Cant."})`,
                         }))}
                       />
                     </Form.Item>
