@@ -1,8 +1,8 @@
-﻿--
+--
 -- PostgreSQL database dump
 --
 
-\restrict 7RuTyxwk6oFJw4ki2eGv676f8359IJPsYgAmDOdtIKZv65eyAkWQy3gZPdbzdMY
+\restrict uQgJrFVEG5ujYRyxWu3CEmKgKBndcaMdVYbWbSSIzJWJLW3DDkse9tnSBATBcQE
 
 -- Dumped from database version 18.7 (Debian 18.7-1.pgdg13+5)
 -- Dumped by pg_dump version 18.7 (Debian 18.7-1.pgdg13+5)
@@ -281,6 +281,7 @@ CREATE TABLE public.herramientas_detalleordenmovimiento (
     insumo_id bigint NOT NULL,
     item_unico_id bigint,
     orden_id bigint NOT NULL,
+    item_unico_reemplazado_id bigint,
     CONSTRAINT herramientas_detalleordenmovimiento_cantidad_check CHECK ((cantidad >= 0))
 );
 
@@ -763,10 +764,10 @@ COPY public.auth_permission (id, name, content_type_id, codename) FROM stdin;
 34	Can change Insumo	9	change_insumo
 35	Can delete Insumo	9	delete_insumo
 36	Can view Insumo	9	view_insumo
-37	Can add ├ìtem ├Ünico (Seriado)	10	add_itemunico
-38	Can change ├ìtem ├Ünico (Seriado)	10	change_itemunico
-39	Can delete ├ìtem ├Ünico (Seriado)	10	delete_itemunico
-40	Can view ├ìtem ├Ünico (Seriado)	10	view_itemunico
+37	Can add Ôö£├¼tem Ôö£├£nico (Seriado)	10	add_itemunico
+38	Can change Ôö£├¼tem Ôö£├£nico (Seriado)	10	change_itemunico
+39	Can delete Ôö£├¼tem Ôö£├£nico (Seriado)	10	delete_itemunico
+40	Can view Ôö£├¼tem Ôö£├£nico (Seriado)	10	view_itemunico
 41	Can add Adeudo de Trabajador	11	add_adeudotrabajador
 42	Can change Adeudo de Trabajador	11	change_adeudotrabajador
 43	Can delete Adeudo de Trabajador	11	delete_adeudotrabajador
@@ -834,11 +835,11 @@ COPY public.django_admin_log (id, action_time, object_id, object_repr, action_fl
 25	2026-12-12 02:00:26.469423+00	1	Guantes de Carnaza: 20 disponible(s)	1	[{"added": {}}]	17	1
 26	2026-12-12 02:01:52.311269+00	2	Casco: 25 disponible(s)	1	[{"added": {}}]	17	1
 27	2026-12-12 02:04:20.413919+00	4	Taladro Makita 12V	1	[{"added": {}}]	9	1
-28	2026-12-12 02:05:12.114695+00	1	Taladro Makita 12V (SN: 525-J50 - En Almac├®n)	1	[{"added": {}}]	10	1
+28	2026-12-12 02:05:12.114695+00	1	Taladro Makita 12V (SN: 525-J50 - En AlmacÔö£┬«n)	1	[{"added": {}}]	10	1
 29	2026-12-12 02:09:34.795452+00	3	Lentes claros: 15 disponible(s)	1	[{"added": {}}]	17	1
 30	2026-12-12 02:11:01.960716+00	1	ResguardoActual object (1)	1	[{"added": {}}]	16	1
 31	2026-12-12 02:11:33.278563+00	1	ResguardoActual object (1)	3		16	1
-32	2026-12-12 02:14:12.39008+00	1	Orden Entrega (Almac├®n -> Trabajador) - COMPLETADA	1	[{"added": {}}, {"added": {"name": "Detalle de Orden", "object": "DetalleOrdenMovimiento object (1)"}}]	13	1
+32	2026-12-12 02:14:12.39008+00	1	Orden Entrega (AlmacÔö£┬«n -> Trabajador) - COMPLETADA	1	[{"added": {}}, {"added": {"name": "Detalle de Orden", "object": "DetalleOrdenMovimiento object (1)"}}]	13	1
 33	2026-12-13 00:31:22.325258+00	5	kevin_hiddeki_123 - Trabajador (Campo)	1	[{"added": {}}]	8	1
 34	2026-12-13 00:32:07.05248+00	5	Kevin Hiddeki - Trabajador (Campo)	2	[{"changed": {"fields": ["First name", "Last name", "Email address", "N\\u00famero de Empleado", "Tel\\u00e9fono"]}}]	8	1
 35	2026-12-13 01:11:37.362395+00	6	Nancy Chavez - Trabajador (Campo)	1	[{"added": {}}]	8	1
@@ -846,10 +847,24 @@ COPY public.django_admin_log (id, action_time, object_id, object_repr, action_fl
 37	2026-12-13 01:14:32.704986+00	3	Hector Leonardo - Almacenista (Campo)	2	[{"changed": {"fields": ["Trabajador Activo"]}}]	8	1
 38	2026-12-13 16:38:41.144898+00	2	nancy_chavez_123 -> Guantes de Carnaza (x1)	1	[{"added": {}}]	16	1
 39	2026-12-13 16:39:22.999934+00	3	nancy_chavez_123 -> Lentes claros (x1)	1	[{"added": {}}]	16	1
-40	2026-12-13 17:05:52.368678+00	1	Orden Entrega (Almac├®n -> Trabajador) - APROBADA	2	[{"changed": {"fields": ["Estatus"]}}]	13	1
+40	2026-12-13 17:05:52.368678+00	1	Orden Entrega (AlmacÔö£┬«n -> Trabajador) - APROBADA	2	[{"changed": {"fields": ["Estatus"]}}]	13	1
 41	2026-12-13 17:13:32.25626+00	1	Adeudo nancy_chavez_123 - $30 (PENDIENTE)	1	[{"added": {}}]	11	1
-42	2026-12-13 21:33:56.260042+00	2	Orden Entrega (Almac├®n -> Trabajador) - PENDIENTE	2	[{"changed": {"fields": ["Tipo movimiento", "Estatus"]}}]	13	1
+42	2026-12-13 21:33:56.260042+00	2	Orden Entrega (AlmacÔö£┬«n -> Trabajador) - PENDIENTE	2	[{"changed": {"fields": ["Tipo movimiento", "Estatus"]}}]	13	1
 43	2026-12-13 23:05:41.538678+00	10	gta */ - Trabajador (Campo)	3		8	1
+44	2026-12-14 16:01:04.54936+00	2	Adeudo Agustin - $600 (PENDIENTE)	1	[{"added": {}}]	11	1
+45	2026-12-14 17:29:16.606122+00	12	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+46	2026-12-14 17:29:16.606205+00	10	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+47	2026-12-14 17:32:59.9964+00	13	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+48	2026-12-14 17:34:37.477418+00	14	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+49	2026-12-14 17:36:00.959395+00	15	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+50	2026-12-14 17:37:46.182211+00	11	Orden Traspaso (Trabajador A -> Trabajador B) - COMPLETADA	3		13	1
+51	2026-12-14 17:38:05.540663+00	16	Orden Traspaso (Trabajador A -> Trabajador B) - APROBADA	3		13	1
+52	2026-12-14 18:08:51.169304+00	11	insumo de prueba: 0 disponible(s)	3		17	1
+53	2026-12-14 18:09:00.093594+00	13	insumo de prueba	3		9	1
+54	2026-12-15 18:10:56.238756+00	1	rmg5 - Administrador (Oficina)	2	[]	8	1
+55	2026-12-15 18:11:26.32382+00	7	Saul Rico - Administrador (Oficina)	2	[{"changed": {"fields": ["Staff status", "Tel\\u00e9fono"]}}]	8	1
+56	2026-12-15 18:11:39.899311+00	2	Ricardo Garcia - Administrador (Oficina)	2	[{"changed": {"fields": ["Tel\\u00e9fono"]}}]	8	1
+57	2026-12-15 18:11:50.532865+00	2	Ricardo Garcia - Administrador (Oficina)	2	[{"changed": {"fields": ["Staff status"]}}]	8	1
 \.
 
 
@@ -914,6 +929,10 @@ COPY public.django_migrations (id, app, name, applied) FROM stdin;
 28	token_blacklist	0010_fix_migrate_to_bigautofield	2026-12-11 19:55:09.449901+00
 29	token_blacklist	0011_linearizes_history	2026-12-11 19:55:09.452183+00
 30	token_blacklist	0012_alter_outstandingtoken_user	2026-12-11 19:55:09.465857+00
+31	herramientas	0002_alter_ordenmovimiento_estatus_alter_usuario_telefono	2026-12-15 15:40:09.469132+00
+32	herramientas	0003_adeudotrabajador_idx_adeudo_trab_estatus_and_more	2026-12-15 15:40:09.644149+00
+33	herramientas	0004_alter_insumo_categoria_alter_usuario_telefono	2026-12-15 15:40:09.717598+00
+34	herramientas	0005_alter_detalleordenmovimiento_options_and_more	2026-12-15 16:44:26.69342+00
 \.
 
 
@@ -924,6 +943,7 @@ COPY public.django_migrations (id, app, name, applied) FROM stdin;
 COPY public.django_session (session_key, session_data, expire_date) FROM stdin;
 zl4m8de4tq34vrmtgz7tesqw87cywv65	.eJxVjDsOwjAQRO_iGln-xSyU9DmDZe-ucQDZUpxUiLuTSCmgGmnem3mLENelhLXzHCYSV6HF6bdLEZ9cd0CPWO9NYqvLPCW5K_KgXY6N-HU73L-DEnvZ1tGQ9egjgGa4qMFABpdYkcLhjJhQAfjscmIyWyrQLrOlbNEAGfTi8wXuIjhr:1xcmXt:vzH9N0Rso-MVWVYZ4EUQIO7DkZULQsthn8ETGxElcwU	2026-12-27 16:35:33.260268+00
 2hb68xrld0xaz79df2ijkm7n2llgvtzy	.eJxVjDsOwjAQRO_iGln-xSyU9DmDZe-ucQDZUpxUiLuTSCmgGmnem3mLENelhLXzHCYSV6HF6bdLEZ9cd0CPWO9NYqvLPCW5K_KgXY6N-HU73L-DEnvZ1tGQ9egjgGa4qMFABpdYkcLhjJhQAfjscmIyWyrQLrOlbNEAGfTi8wXuIjhr:1xcn0J:VvzsP7gXelo9yfgFKnVJow5xetVWlxHYvOKy6d1oDmA	2026-12-27 17:04:55.714709+00
+yzjz1zeqndha770t1croym24j9mfsq85	.eJxVjDsOwjAQRO_iGln-xSyU9DmDZe-ucQDZUpxUiLuTSCmgGmnem3mLENelhLXzHCYSV6HF6bdLEZ9cd0CPWO9NYqvLPCW5K_KgXY6N-HU73L-DEnvZ1tGQ9egjgGa4qMFABpdYkcLhjJhQAfjscmIyWyrQLrOlbNEAGfTi8wXuIjhr:1xd7Iw:WGtY0MKRP0iTHZ_zi_qelooQeFP2yia3EWIVVvCLdX0	2026-12-28 14:45:30.98949+00
 \.
 
 
@@ -933,6 +953,9 @@ zl4m8de4tq34vrmtgz7tesqw87cywv65	.eJxVjDsOwjAQRO_iGln-xSyU9DmDZe-ucQDZUpxUiLuTSC
 
 COPY public.herramientas_adeudotrabajador (id, fecha_creacion, fecha_actualizacion, costo_herramienta, estatus_pago, fecha_incidente, fecha_pago, observaciones, creado_por_id, modificado_por_id, trabajador_id, insumo_id, item_unico_id) FROM stdin;
 1	2026-12-13 17:13:32.242722+00	2026-12-13 23:09:35.575336+00	30.00	PAGADO	2026-12-13 17:12:58+00	2026-12-13 23:09:35.574908+00	Sin Observaciones | Saldado: Liquidado en caja	1	7	6	3	\N
+2	2026-12-14 16:01:04.54804+00	2026-12-14 16:03:35.907414+00	600.00	PAGADO	2026-12-14 16:00:41+00	2026-12-14 16:03:35.907331+00	Saldado: condonado	1	7	13	10	\N
+3	2026-12-15 18:25:06.507279+00	2026-12-15 18:25:06.507286+00	55.00	PENDIENTE	2026-12-15 18:25:06.50712+00	\N	No devuelto por baja de trabajador.	7	7	8	1	\N
+4	2026-12-15 18:25:06.543605+00	2026-12-15 18:25:06.543612+00	3540.00	PENDIENTE	2026-12-15 18:25:06.543482+00	\N	No devuelto por baja de trabajador.	7	7	8	4	2
 \.
 
 
@@ -947,6 +970,13 @@ COPY public.herramientas_detallekit (id, cantidad, insumo_id, kit_id) FROM stdin
 5	1	2	2
 6	1	1	2
 7	1	5	2
+8	1	10	3
+9	1	7	3
+10	1	2	3
+11	1	11	3
+12	1	3	3
+13	1	8	3
+14	2	1	3
 \.
 
 
@@ -954,19 +984,32 @@ COPY public.herramientas_detallekit (id, cantidad, insumo_id, kit_id) FROM stdin
 -- Data for Name: herramientas_detalleordenmovimiento; Type: TABLE DATA; Schema: public; Owner: SuperUsuarioDB
 --
 
-COPY public.herramientas_detalleordenmovimiento (id, cantidad, insumo_id, item_unico_id, orden_id) FROM stdin;
-1	1	4	1	1
-2	1	1	\N	2
-3	1	1	\N	3
-4	1	5	\N	3
-5	1	1	\N	4
-6	1	2	\N	4
-7	1	3	\N	4
-8	1	5	\N	4
-9	1	4	2	5
-10	1	5	\N	6
-11	1	2	\N	7
-12	1	2	\N	8
+COPY public.herramientas_detalleordenmovimiento (id, cantidad, insumo_id, item_unico_id, orden_id, item_unico_reemplazado_id) FROM stdin;
+1	1	4	1	1	\N
+2	1	1	\N	2	\N
+3	1	1	\N	3	\N
+4	1	5	\N	3	\N
+5	1	1	\N	4	\N
+6	1	2	\N	4	\N
+7	1	3	\N	4	\N
+8	1	5	\N	4	\N
+9	1	4	2	5	\N
+10	1	5	\N	6	\N
+11	1	2	\N	7	\N
+12	1	2	\N	8	\N
+14	2	1	\N	9	\N
+15	1	2	\N	9	\N
+16	1	3	\N	9	\N
+17	1	7	\N	9	\N
+18	1	8	\N	9	\N
+19	1	10	\N	9	\N
+20	1	11	\N	9	\N
+13	1	12	3	9	\N
+28	1	3	\N	17	\N
+29	1	3	\N	18	\N
+30	1	2	\N	19	\N
+31	1	3	\N	20	\N
+32	1	10	\N	20	\N
 \.
 
 
@@ -975,15 +1018,29 @@ COPY public.herramientas_detalleordenmovimiento (id, cantidad, insumo_id, item_u
 --
 
 COPY public.herramientas_historialmovimientolog (id, fecha_hora, cantidad, tipo_accion, detalle, tokens_utilizados, almacenista_id, usuario_destino_id, usuario_origen_id, insumo_id, item_unico_id, orden_id) FROM stdin;
-1	2026-12-13 22:36:47.529439+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	5	\N	4
-2	2026-12-13 22:36:47.539804+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	3	\N	4
-3	2026-12-13 22:36:47.54313+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	2	\N	4
-4	2026-12-13 22:36:47.546977+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	1	\N	4
-5	2026-12-13 22:40:31.795611+00	1	ENTREGA	Orden 5ecd1f5e-6585-4b32-b83c-d7ed2535c10f completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:045502	9	8	\N	4	2	5
+1	2026-12-13 22:36:47.529439+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	5	\N	4
+2	2026-12-13 22:36:47.539804+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	3	\N	4
+3	2026-12-13 22:36:47.54313+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	2	\N	4
+4	2026-12-13 22:36:47.546977+00	1	ENTREGA	Orden d78d1735-2fed-434d-b39a-f6a0fc93600e completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:128224	9	8	\N	1	\N	4
+5	2026-12-13 22:40:31.795611+00	1	ENTREGA	Orden 5ecd1f5e-6585-4b32-b83c-d7ed2535c10f completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:045502	9	8	\N	4	2	5
 6	2026-12-13 22:46:22.717959+00	1	TRASPASO	Orden 42bfff1a-cbfb-46a8-a193-6517e36250bc completada. Motivo: Traspaso directo registrado en campo	Origen:422170 | Destino:388556	9	5	8	5	\N	6
 7	2026-12-13 22:48:17.847156+00	1	ENTREGA	Orden 482e44bf-3b7a-4b4d-be1c-2c9bf32155e4 completada. Motivo: Entrega de taladro a Brayan Omar.	Origen:N/A | Destino:325183	9	4	\N	4	1	1
-8	2026-12-13 23:02:57.968075+00	1	ENTREGA	Orden b12a3a05-581f-40c5-8c86-4f77145fb038 completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:234746	3	6	\N	2	\N	8
+8	2026-12-13 23:02:57.968075+00	1	ENTREGA	Orden b12a3a05-581f-40c5-8c86-4f77145fb038 completada. Motivo: AsignaciÔö£Ôöén generada desde oficina	Origen:N/A | Destino:234746	3	6	\N	2	\N	8
 9	2026-12-13 23:03:14.247546+00	1	DEVOLUCION	Orden c2922dc3-f191-4af7-89aa-00e2d20d6f5d completada. Motivo: ya no se ocupan	Origen:458115 | Destino:N/A	3	\N	6	2	\N	7
+10	2026-12-14 15:41:23.035965+00	2	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	1	\N	9
+11	2026-12-14 15:41:23.039759+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	2	\N	9
+12	2026-12-14 15:41:23.043182+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	3	\N	9
+13	2026-12-14 15:41:23.046735+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	7	\N	9
+14	2026-12-14 15:41:23.050705+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	8	\N	9
+15	2026-12-14 15:41:23.054543+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	10	\N	9
+16	2026-12-14 15:41:23.058464+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	11	\N	9
+17	2026-12-14 15:41:23.061227+00	1	ENTREGA	Orden 758628ad-a1ba-44a2-b073-28326a1a49de completada. Motivo: entrega para ingreso a obra nueva.	Origen:N/A | Destino:171464	11	12	\N	12	3	9
+18	2026-12-14 15:51:38.272069+00	1	TRASPASO	Orden 7dbe4129-91d7-40e3-aeaf-b3397e6a9fa6 completada. Motivo: Traspaso directo registrado en campo	Origen:412665 | Destino:412577	11	13	12	10	\N	\N
+19	2026-12-15 18:18:54.17234+00	1	ENTREGA	Orden 4d6a62d0-c2ff-4a0c-b129-859c0bf7a154 completada. Motivo: Asignaci├│n generada desde oficina	Origen:N/A | Destino:175379	11	13	\N	3	\N	17
+20	2026-12-15 18:24:30.165559+00	1	DEVOLUCION	Orden 431809ec-2bca-4bba-b1be-c7c8650f0ea8 completada. Motivo: sfgfd	Origen:011457 | Destino:N/A	11	\N	8	2	\N	19
+21	2026-12-15 18:24:44.069965+00	1	DEVOLUCION	Orden b02b6f76-0fb1-44b0-9721-1fc758457cbe completada. Motivo: gfsf	Origen:505779 | Destino:N/A	11	\N	8	3	\N	18
+22	2026-12-15 18:25:06.53658+00	1	BAJA_PERDIDA	Extrav├¡o reportado. Adeudo generado por $55.00. No devuelto por baja de trabajador.		7	\N	8	1	\N	\N
+23	2026-12-15 18:25:06.544502+00	1	BAJA_PERDIDA	Extrav├¡o reportado. Adeudo generado por $3540.00. No devuelto por baja de trabajador.		7	\N	8	4	2	\N
 \.
 
 
@@ -997,6 +1054,14 @@ COPY public.herramientas_insumo (id, fecha_creacion, fecha_actualizacion, nombre
 3	2026-12-12 01:51:16.375385+00	2026-12-12 01:51:16.375395+00	Lentes claros	Lentes claros	CONSUMIBLE	CANTIDAD	20.00	5	t	1	1
 4	2026-12-12 02:04:20.410044+00	2026-12-12 02:04:20.410056+00	Taladro Makita 12V	Taladro Makita 12V	HERRAMIENTA MENOR	SERIE	3540.00	1	t	1	1
 5	2026-12-13 21:11:10.629135+00	2026-12-13 21:11:10.629227+00	Pala Cuadrada Grande	Pala Cuadrada Grande	CONSUMIBLE	CANTIDAD	120.00	5	t	2	\N
+6	2026-12-14 15:03:51.458616+00	2026-12-14 15:03:51.458629+00	Equipo de puesta a tierra	Equipo de puesta a tierra con pertiga y estrella.	HERRAMIENTA MENOR	CANTIDAD	19000.00	1	t	7	\N
+7	2026-12-14 15:10:54.140359+00	2026-12-14 15:10:54.14037+00	Camisa de mezclilla talla 40	Camisa de mezclilla talla 40	EQUIPO DE SEGURIDAD	CANTIDAD	200.00	5	t	7	\N
+8	2026-12-14 15:12:01.524517+00	2026-12-14 15:12:01.524528+00	Pantalon de mezclilla talla 34	Pantalon de mezclilla talla 34 con reflejantes	EQUIPO DE SEGURIDAD	CANTIDAD	230.00	5	t	7	\N
+10	2026-12-14 15:16:21.232039+00	2026-12-14 15:16:21.232049+00	Botas de seguridad no. 27	Botas de seguridad no. 27	EQUIPO DE SEGURIDAD	CANTIDAD	600.00	5	t	7	\N
+11	2026-12-14 15:17:23.531029+00	2026-12-14 15:17:23.531039+00	Chaleco naranja	Chaleco naranja tipo brigadier	EQUIPO DE SEGURIDAD	CANTIDAD	70.00	5	t	7	\N
+9	2026-12-14 15:14:39.661652+00	2026-12-14 15:27:46.741968+00	Martillo combinado TE 70	Martillo combinado TE 70 AVR 120v marca hilti serie 6987	HERRAMIENTA MENOR	CANTIDAD	30000.00	1	f	7	7
+12	2026-12-14 15:29:03.373858+00	2026-12-14 15:29:03.373876+00	Martillo combinado T-70	Martillo combinado T-70 AVR 120V marca Hilti	HERRAMIENTA MENOR	SERIE	31000.00	1	t	7	\N
+14	2026-12-15 14:42:57.208187+00	2026-12-15 14:42:57.2082+00	guantes	guantes de carnaza	consumibles	volumen	25.00	5	t	1	\N
 \.
 
 
@@ -1005,8 +1070,10 @@ COPY public.herramientas_insumo (id, fecha_creacion, fecha_actualizacion, nombre
 --
 
 COPY public.herramientas_itemunico (id, fecha_creacion, fecha_actualizacion, numero_serie, estado_fisico, estatus_ubicacion, fecha_compra, costo_compra, creado_por_id, insumo_id, modificado_por_id) FROM stdin;
-2	2026-12-13 22:38:59.257411+00	2026-12-13 22:40:31.792001+00	MAK-8125	NUEVO	ASIGNADO	2026-12-13	3540.00	7	4	9
 1	2026-12-12 02:05:12.110183+00	2026-12-13 22:48:17.843164+00	525-J50	NUEVO	ASIGNADO	2026-12-11	3500.00	1	4	9
+3	2026-12-14 15:30:27.520716+00	2026-12-14 15:41:23.059706+00	6060	NUEVO	ASIGNADO	2026-12-14	31000.00	7	12	11
+4	2026-12-14 15:30:56.379757+00	2026-12-14 18:00:30.792896+00	6061	BUENO	EN_ALMACEN	2026-12-01	31000.00	7	12	7
+2	2026-12-13 22:38:59.257411+00	2026-12-15 18:25:06.541586+00	MAK-8125	NUEVO	BAJA_PERDIDA	2026-12-13	3540.00	7	4	7
 \.
 
 
@@ -1017,6 +1084,7 @@ COPY public.herramientas_itemunico (id, fecha_creacion, fecha_actualizacion, num
 COPY public.herramientas_kit (id, fecha_creacion, fecha_actualizacion, nombre, descripcion, activo, creado_por_id, modificado_por_id) FROM stdin;
 1	2026-12-12 01:31:54.061761+00	2026-12-12 01:53:07.685193+00	Kit Liniero	Kit para linieros incluye: 1 par de guantes, 1 casco, 1 par de lentes.	t	1	1
 2	2026-12-13 21:20:21.477373+00	2026-12-13 21:20:21.477602+00	Kit Electricista	El kit para electricsta incluye 1 par de guantes, 1 casco y 1 pala cuadrada garnde.	t	2	\N
+3	2026-12-14 15:19:51.627787+00	2026-12-14 15:19:51.627799+00	kid epp	kid equipo de seguridad nuevo ingreso	t	7	\N
 \.
 
 
@@ -1025,14 +1093,19 @@ COPY public.herramientas_kit (id, fecha_creacion, fecha_actualizacion, nombre, d
 --
 
 COPY public.herramientas_ordenmovimiento (id, fecha_creacion, fecha_actualizacion, folio, tipo_movimiento, estatus, motivo, foto_evidencia, token_origen, token_origen_expira, token_origen_validado, token_destino, token_destino_expira, token_destino_validado, almacenista_id, creado_por_id, modificado_por_id, trabajador_destino_id, trabajador_origen_id) FROM stdin;
-2	2026-12-13 19:56:27.493403+00	2026-12-13 21:33:56.256806+00	75b3d0cc-f79f-40b2-85f9-dbfbcc0c9a3a	ENTREGA	PENDIENTE	sin comentarios		\N	\N	f	\N	\N	f	\N	6	1	6	\N
-3	2026-12-13 21:38:32.070382+00	2026-12-13 21:38:32.070393+00	49b33b0a-0389-4831-97e9-c0ef3cc73f3b	ENTREGA	APROBADA	Asignaci├│n generada desde oficina		\N	\N	f	\N	\N	f	\N	2	2	5	\N
-4	2026-12-13 22:29:08.777108+00	2026-12-13 22:36:47.547393+00	d78d1735-2fed-434d-b39a-f6a0fc93600e	ENTREGA	COMPLETADA	Asignaci├│n generada desde oficina		\N	\N	f	128224	2026-12-13 22:45:17.52608+00	t	9	7	9	8	\N
-5	2026-12-13 22:38:06.571489+00	2026-12-13 22:40:31.796156+00	5ecd1f5e-6585-4b32-b83c-d7ed2535c10f	ENTREGA	COMPLETADA	Asignaci├│n generada desde oficina		\N	\N	f	045502	2026-12-13 22:50:24.851567+00	t	9	7	9	8	\N
-8	2026-12-13 23:02:24.601525+00	2026-12-13 23:02:57.969649+00	b12a3a05-581f-40c5-8c86-4f77145fb038	ENTREGA	COMPLETADA	Asignaci├│n generada desde oficina		\N	\N	f	234746	2026-12-13 23:12:47.766882+00	t	3	7	3	6	\N
+3	2026-12-13 21:38:32.070382+00	2026-12-13 21:38:32.070393+00	49b33b0a-0389-4831-97e9-c0ef3cc73f3b	ENTREGA	APROBADA	AsignaciÔö£Ôöén generada desde oficina		\N	\N	f	\N	\N	f	\N	2	2	5	\N
+4	2026-12-13 22:29:08.777108+00	2026-12-13 22:36:47.547393+00	d78d1735-2fed-434d-b39a-f6a0fc93600e	ENTREGA	COMPLETADA	AsignaciÔö£Ôöén generada desde oficina		\N	\N	f	128224	2026-12-13 22:45:17.52608+00	t	9	7	9	8	\N
+5	2026-12-13 22:38:06.571489+00	2026-12-13 22:40:31.796156+00	5ecd1f5e-6585-4b32-b83c-d7ed2535c10f	ENTREGA	COMPLETADA	AsignaciÔö£Ôöén generada desde oficina		\N	\N	f	045502	2026-12-13 22:50:24.851567+00	t	9	7	9	8	\N
+8	2026-12-13 23:02:24.601525+00	2026-12-13 23:02:57.969649+00	b12a3a05-581f-40c5-8c86-4f77145fb038	ENTREGA	COMPLETADA	AsignaciÔö£Ôöén generada desde oficina		\N	\N	f	234746	2026-12-13 23:12:47.766882+00	t	3	7	3	6	\N
 7	2026-12-13 22:59:19.964361+00	2026-12-13 23:03:14.248039+00	c2922dc3-f191-4af7-89aa-00e2d20d6f5d	DEVOLUCION	COMPLETADA	ya no se ocupan		458115	2026-12-13 23:13:06.631391+00	t	\N	\N	f	3	6	3	\N	6
 6	2026-12-13 22:43:51.616279+00	2026-12-13 22:46:22.718768+00	42bfff1a-cbfb-46a8-a193-6517e36250bc	TRASPASO	COMPLETADA	Traspaso directo registrado en campo		422170	2026-12-13 22:54:10.52562+00	t	388556	2026-12-13 22:56:03.105591+00	t	9	9	9	5	8
 1	2026-12-12 02:14:12.379586+00	2026-12-13 22:48:17.847878+00	482e44bf-3b7a-4b4d-be1c-2c9bf32155e4	ENTREGA	COMPLETADA	Entrega de taladro a Brayan Omar.		\N	\N	f	325183	2026-12-13 22:58:03.598952+00	t	9	1	9	4	\N
+2	2026-12-13 19:56:27.493403+00	2026-12-17 16:27:40.333277+00	75b3d0cc-f79f-40b2-85f9-dbfbcc0c9a3a	ENTREGA	APROBADA	sin comentarios		\N	\N	f	\N	\N	f	\N	6	2	6	\N
+9	2026-12-14 15:33:18.385284+00	2026-12-14 15:41:23.06169+00	758628ad-a1ba-44a2-b073-28326a1a49de	ENTREGA	COMPLETADA	entrega para ingreso a obra nueva.		\N	\N	f	171464	2026-12-14 15:50:26.10518+00	t	11	7	11	12	\N
+17	2026-12-15 18:17:49.909455+00	2026-12-15 18:18:54.175389+00	4d6a62d0-c2ff-4a0c-b129-859c0bf7a154	ENTREGA	COMPLETADA	Asignaci├│n generada desde oficina		\N	\N	f	175379	2026-12-15 18:28:27.463297+00	t	11	7	11	13	\N
+19	2026-12-15 18:22:18.600143+00	2026-12-15 18:24:30.166335+00	431809ec-2bca-4bba-b1be-c7c8650f0ea8	DEVOLUCION	COMPLETADA	sfgfd		011457	2026-12-15 18:34:18.806688+00	t	\N	\N	f	11	8	11	\N	8
+18	2026-12-15 18:21:59.299465+00	2026-12-15 18:24:44.070732+00	b02b6f76-0fb1-44b0-9721-1fc758457cbe	DEVOLUCION	COMPLETADA	gfsf		505779	2026-12-15 18:34:34.888034+00	t	\N	\N	f	11	8	11	\N	8
+20	2026-12-15 18:47:24.783239+00	2026-12-15 18:47:42.934687+00	1ad7993b-8c92-4bf2-aaae-7323a8ac8738	TRASPASO	CANCELADA	Traspaso directo registrado en campo | Cancelada por almacenista en ventanilla		\N	\N	f	\N	\N	f	\N	11	11	4	13
 \.
 
 
@@ -1043,14 +1116,24 @@ COPY public.herramientas_ordenmovimiento (id, fecha_creacion, fecha_actualizacio
 COPY public.herramientas_resguardoactual (id, fecha_creacion, fecha_actualizacion, cantidad, fecha_entrega, activo, motivo_cierre, almacenista_entrega_id, creado_por_id, insumo_id, item_unico_id, modificado_por_id, trabajador_id) FROM stdin;
 2	2026-12-13 16:38:41.140225+00	2026-12-13 16:38:41.140236+00	1	2026-12-13 16:38:21+00	t		3	1	1	\N	1	6
 3	2026-12-13 16:39:22.998212+00	2026-12-13 16:39:22.99822+00	1	2026-12-13 16:39:07+00	t		3	1	3	\N	1	6
-5	2026-12-13 22:36:47.539055+00	2026-12-13 22:36:47.539063+00	1	2026-12-13 22:36:47.538946+00	t		9	9	3	\N	9	8
-6	2026-12-13 22:36:47.542141+00	2026-12-13 22:36:47.542145+00	1	2026-12-13 22:36:47.542072+00	t		9	9	2	\N	9	8
-7	2026-12-13 22:36:47.546345+00	2026-12-13 22:36:47.546355+00	1	2026-12-13 22:36:47.546275+00	t		9	9	1	\N	9	8
-8	2026-12-13 22:40:31.793705+00	2026-12-13 22:40:31.793718+00	1	2026-12-13 22:40:31.793537+00	t		9	9	4	2	9	8
 4	2026-12-13 22:36:47.522819+00	2026-12-13 22:46:22.715789+00	1	2026-12-13 22:36:47.522192+00	f	Traspasado a kevin_hiddeki_123	9	9	5	\N	9	8
 9	2026-12-13 22:46:22.717175+00	2026-12-13 22:46:22.717182+00	1	2026-12-13 22:46:22.71707+00	t		9	9	5	\N	9	5
 10	2026-12-13 22:48:17.845502+00	2026-12-13 22:48:17.845507+00	1	2026-12-13 22:48:17.845379+00	t		9	9	4	1	9	4
-11	2026-12-13 23:02:57.9664+00	2026-12-13 23:03:14.24601+00	1	2026-12-13 23:02:57.966309+00	f	Devoluci├│n a almac├®n	3	3	2	\N	3	6
+11	2026-12-13 23:02:57.9664+00	2026-12-13 23:03:14.24601+00	1	2026-12-13 23:02:57.966309+00	f	DevoluciÔö£Ôöén a almacÔö£┬«n	3	3	2	\N	3	6
+12	2026-12-14 15:41:23.034847+00	2026-12-14 15:41:23.034854+00	2	2026-12-14 15:41:23.0347+00	t		11	11	1	\N	11	12
+13	2026-12-14 15:41:23.039007+00	2026-12-14 15:41:23.039014+00	1	2026-12-14 15:41:23.038908+00	t		11	11	2	\N	11	12
+14	2026-12-14 15:41:23.042407+00	2026-12-14 15:41:23.042413+00	1	2026-12-14 15:41:23.042308+00	t		11	11	3	\N	11	12
+15	2026-12-14 15:41:23.045931+00	2026-12-14 15:41:23.045938+00	1	2026-12-14 15:41:23.045832+00	t		11	11	7	\N	11	12
+16	2026-12-14 15:41:23.049651+00	2026-12-14 15:41:23.049657+00	1	2026-12-14 15:41:23.049552+00	t		11	11	8	\N	11	12
+18	2026-12-14 15:41:23.057684+00	2026-12-14 15:41:23.057692+00	1	2026-12-14 15:41:23.057567+00	t		11	11	11	\N	11	12
+19	2026-12-14 15:41:23.060591+00	2026-12-14 15:41:23.060598+00	1	2026-12-14 15:41:23.060442+00	t		11	11	12	3	11	12
+17	2026-12-14 15:41:23.053807+00	2026-12-14 15:51:38.268343+00	1	2026-12-14 15:41:23.053689+00	f	Traspasado a Agustin	11	11	10	\N	11	12
+20	2026-12-14 15:51:38.270276+00	2026-12-14 15:51:38.270284+00	1	2026-12-14 15:51:38.270149+00	t		11	11	10	\N	11	13
+21	2026-12-15 18:18:54.158445+00	2026-12-15 18:18:54.158454+00	1	2026-12-15 18:18:54.158274+00	t		11	11	3	\N	11	13
+6	2026-12-13 22:36:47.542141+00	2026-12-15 18:24:30.163154+00	1	2026-12-13 22:36:47.542072+00	f	Devoluci├│n a almac├®n	9	9	2	\N	11	8
+5	2026-12-13 22:36:47.539055+00	2026-12-15 18:24:44.067575+00	1	2026-12-13 22:36:47.538946+00	f	Devoluci├│n a almac├®n	9	9	3	\N	11	8
+7	2026-12-13 22:36:47.546345+00	2026-12-15 18:25:06.506221+00	1	2026-12-13 22:36:47.546275+00	f	Baja por p├®rdida / extrav├¡o	9	9	1	\N	7	8
+8	2026-12-13 22:40:31.793705+00	2026-12-15 18:25:06.539899+00	1	2026-12-13 22:40:31.793537+00	f	Baja por p├®rdida / extrav├¡o	9	9	4	2	7	8
 \.
 
 
@@ -1060,9 +1143,15 @@ COPY public.herramientas_resguardoactual (id, fecha_creacion, fecha_actualizacio
 
 COPY public.herramientas_stockconsumible (id, fecha_creacion, fecha_actualizacion, cantidad_disponible, fecha_ultima_compra, precio_ultima_compra, creado_por_id, insumo_id, modificado_por_id) FROM stdin;
 4	2026-12-13 21:11:10.647197+00	2026-12-13 22:36:47.507033+00	4	2026-12-13	120.00	2	5	9
-3	2026-12-12 02:09:34.792837+00	2026-12-13 22:36:47.536328+00	14	2026-12-11	20.00	1	3	9
-1	2026-12-12 02:00:26.45573+00	2026-12-13 22:36:47.544537+00	19	2026-12-11	50.00	1	1	9
-2	2026-12-12 02:01:52.310375+00	2026-12-13 23:03:14.247036+00	24	2026-12-11	20.00	1	2	3
+8	2026-12-14 15:14:39.662806+00	2026-12-14 15:21:06.828759+00	3	2026-12-14	30000.00	7	9	7
+5	2026-12-14 15:03:51.460205+00	2026-12-14 15:22:15.830529+00	3	2026-12-14	19000.00	7	6	7
+1	2026-12-12 02:00:26.45573+00	2026-12-14 15:41:23.031979+00	17	2026-12-11	50.00	1	1	11
+7	2026-12-14 15:12:01.52553+00	2026-12-14 15:41:23.047894+00	15	2026-12-01	230.00	7	8	11
+9	2026-12-14 15:16:21.233163+00	2026-12-14 15:41:23.052002+00	9	2026-12-14	600.00	7	10	11
+10	2026-12-14 15:17:23.532114+00	2026-12-14 15:41:23.055647+00	1	2026-12-01	70.00	7	11	11
+6	2026-12-14 15:10:54.141307+00	2026-12-15 14:15:39.243843+00	5	2026-12-15	200.00	7	7	7
+2	2026-12-12 02:01:52.310375+00	2026-12-15 18:24:30.164745+00	24	2026-12-11	20.00	1	2	11
+3	2026-12-12 02:09:34.792837+00	2026-12-15 18:24:44.069187+00	13	2026-12-11	20.00	1	3	11
 \.
 
 
@@ -1071,15 +1160,19 @@ COPY public.herramientas_stockconsumible (id, fecha_creacion, fecha_actualizacio
 --
 
 COPY public.herramientas_usuario (id, password, last_login, is_superuser, username, first_name, last_name, email, is_staff, date_joined, rol, telefono, numero_empleado, is_active) FROM stdin;
-9	pbkdf2_sha256$1000000$JvAQ1YV8YfFeP8e1T8szNE$RcM4YcAEWIc8/9cQ4J/rp72KIYpUjbQFcMyXM0wLxj8=	2026-12-13 22:40:05.645176+00	f	oscar_ruiz_007	Oscar	Ruiz	oscar.ruiz@aplicacion.com	f	2026-12-13 22:19:04.244643+00	ALMACENISTA	443 856 7951	EMP-007	t
 5	pbkdf2_sha256$1000000$mDvWK3GeQOdByxIW1lbgwt$qhnzEokBf+51g3oacFeWpv4SZ+4q2LkKY3n+R/Xe9+4=	2026-12-13 22:45:58.482077+00	f	kevin_hiddeki_123	Kevin	Hiddeki	kevin.hiddeki@aplicacion.com	f	2026-12-13 00:31:22+00	TRABAJADOR	88-88-88-88-88	00005	t
-4	pbkdf2_sha256$1000000$7CjpkYgoQqDhRdIudo97fb$TKbl6yYszr2gja4MrPNIWeBvV5TKIUJ9gCVzRE6KN+8=	2026-12-13 22:47:59.195947+00	f	brayan_omar_123	Brayan	Omar	brayan.omar@aplicacion.com	f	2026-12-12 01:20:37+00	TRABAJADOR	33-33-33-33-33	00003	t
-1	pbkdf2_sha256$1000000$m51ThyDTqYDBSRLD7sOJ0n$0Fa1WfpJHfGdXRdymEvksOWIcQgUhLXDfz+/8vtQdDE=	2026-12-13 17:04:55.711787+00	t	rmg5				t	2026-12-11 19:55:40+00	ADMINISTRADOR	\N	\N	t
-6	pbkdf2_sha256$1000000$KFEvMsWcSFLOfnKhDsmhfm$oibXBlL/t/4tURofkgm0FEiBgqxyobdM4dHKD0Am3X8=	2026-12-13 22:55:39.18676+00	f	nancy_chavez_123	Nancy	Chavez	nancy.chavez@aplicacion.com	f	2026-12-13 01:11:37.197112+00	TRABAJADOR	77-77-77-77-77	00004	t
-3	pbkdf2_sha256$1000000$B8TEHtKOxQzaUvBPfKpJQO$vMyeynFqbfaY3yBG88luIfbnW+fyVYnXhBwJG3IldwE=	2026-12-13 23:02:41.923967+00	f	hector_leonardo_123	Hector	Leonardo	hector.leonardo@aplicacion.com	f	2026-12-12 01:02:29+00	ALMACENISTA	22-22-22-22-22	00002	t
-2	pbkdf2_sha256$1000000$sS2hKS684QRyOwPg6nwmZ0$/4k5qcWAZ3cH+B83QLVFCu5KL52hIQmJXvvUS8Qedm8=	2026-12-13 22:25:18.38119+00	f	ricardo_garcia_555	Ricardo	Garcia	ricardo.garcia@aplicacion.com	f	2026-12-11 19:58:48+00	ADMINISTRADOR	11-11-11-11-11	00001	t
-7	pbkdf2_sha256$1000000$UpIMwoOwi52Zhyqcpfb2E5$P7jW3CIWCwOGmr5eL3+/NZKjeMav+32gVlg8xxD5e+g=	2026-12-13 22:27:47.824476+00	f	saul_rico_004	Saul	Rico	saul.rico@aplicacion.com	f	2026-12-13 22:11:56.320738+00	ADMINISTRADOR	443 458 6325	EMP-003	t
-8	pbkdf2_sha256$1000000$SW0O1x8KOZMOk7wZ5JYbmY$N3gNvXezfNCXRLH3KQzDJbYtrGUX6dzKSs4scH7rIaQ=	2026-12-13 22:33:02.287782+00	f	juan_perez_005	Juan	Perez	juan.perez@aplicacion.com	f	2026-12-13 22:13:50.336397+00	TRABAJADOR	443 875 9685	EMP-005	t
+8	pbkdf2_sha256$1000000$SW0O1x8KOZMOk7wZ5JYbmY$N3gNvXezfNCXRLH3KQzDJbYtrGUX6dzKSs4scH7rIaQ=	2026-12-15 18:21:19.294181+00	f	juan_perez_005	Juan	Perez	juan.perez@aplicacion.com	f	2026-12-13 22:13:50.336397+00	TRABAJADOR	443 875 9685	EMP-005	f
+13	pbkdf2_sha256$1000000$YHa5GR1eJr1EB7iqnUr175$A5XAZEzZRG9etaxZa0abIXGnmtWUcvJnH1u0ROdOy48=	2026-12-15 18:39:26.713717+00	f	Agustin	Agustin	Martinez Maya	agustin.g1@copem.mx	f	2026-12-14 15:45:29.936584+00	TRABAJADOR	4475341256	038	t
+4	pbkdf2_sha256$1000000$7CjpkYgoQqDhRdIudo97fb$TKbl6yYszr2gja4MrPNIWeBvV5TKIUJ9gCVzRE6KN+8=	2026-12-14 14:45:08.461371+00	f	brayan_omar_123	Brayan	Omar	brayan.omar@aplicacion.com	f	2026-12-12 01:20:37+00	TRABAJADOR	33-33-33-33-33	00003	t
+11	pbkdf2_sha256$1000000$FlZPBpIfB066gPYZT1fhFq$bYfZxne+Qpqi3NVKKLE/ayCZ57CzHVFD2qAWEAHRSbI=	2026-12-15 18:46:45.858927+00	f	Nicolas	Nicolas	Cruz Leon	nicolas.g1@copem.mx	f	2026-12-14 15:06:45.121084+00	ALMACENISTA	4432496234	040	t
+1	pbkdf2_sha256$1000000$m51ThyDTqYDBSRLD7sOJ0n$0Fa1WfpJHfGdXRdymEvksOWIcQgUhLXDfz+/8vtQdDE=	2026-12-17 14:11:33.15771+00	t	rmg5				t	2026-12-11 19:55:40+00	ADMINISTRADOR	\N	\N	t
+6	pbkdf2_sha256$1000000$KFEvMsWcSFLOfnKhDsmhfm$oibXBlL/t/4tURofkgm0FEiBgqxyobdM4dHKD0Am3X8=	2026-12-14 14:49:02.734743+00	f	nancy_chavez_123	Nancy	Chavez	nancy.chavez@aplicacion.com	f	2026-12-13 01:11:37.197112+00	TRABAJADOR	77-77-77-77-77	00004	t
+3	pbkdf2_sha256$1000000$B8TEHtKOxQzaUvBPfKpJQO$vMyeynFqbfaY3yBG88luIfbnW+fyVYnXhBwJG3IldwE=	2026-12-15 13:55:03.429183+00	f	hector_leonardo_123	Hector	Leonardo	hector.leonardo@aplicacion.com	f	2026-12-12 01:02:29+00	ALMACENISTA	22-22-22-22-22	00002	t
+12	pbkdf2_sha256$1000000$qdRCziWnymBWhynupmZctZ$xMAGaE4qjjZgTkaU6riI2/hHfNRPCJsWN03VFIJDDm8=	2026-12-15 16:44:44.90316+00	f	Sotero	Sotero	Melo Lazaro	sotero.g1@copem.mx	f	2026-12-14 15:08:42.515407+00	TRABAJADOR	4432496235	039	t
+14	pbkdf2_sha256$1000000$IqddSzko8fdL6BLRCN6tsO$bw9hkYAxO+Eoq8yPZacrAN9Tcg0E1N3PYbnXS2zzjFk=	\N	f	ernesto_angeles	Ernesto	Angeles Arellano	ernesto.angeles@simple.com	f	2026-12-17 16:30:44.690975+00	TRABAJADOR	456-987-5269	EMP-657	t
+7	pbkdf2_sha256$1000000$UpIMwoOwi52Zhyqcpfb2E5$P7jW3CIWCwOGmr5eL3+/NZKjeMav+32gVlg8xxD5e+g=	2026-12-15 18:12:06.802366+00	f	saul_rico_004	Saul	Rico	saul.rico@aplicacion.com.mx	t	2026-12-13 22:11:56+00	ADMINISTRADOR	443-225-6987	EMP-008	t
+9	pbkdf2_sha256$1000000$JvAQ1YV8YfFeP8e1T8szNE$RcM4YcAEWIc8/9cQ4J/rp72KIYpUjbQFcMyXM0wLxj8=	2026-12-13 22:40:05.645176+00	f	oscar_ruiz_007	Oscar	Ruiz	oscar.ruiz@aplicacion.com	f	2026-12-13 22:19:04.244643+00	ALMACENISTA	443 856 7951	EMP-007	f
+2	pbkdf2_sha256$1000000$sS2hKS684QRyOwPg6nwmZ0$/4k5qcWAZ3cH+B83QLVFCu5KL52hIQmJXvvUS8Qedm8=	2026-12-17 17:42:03.462568+00	f	ricardo_garcia_555	Ricardo	Garcia	ricardo.garcia@aplicacion.com	t	2026-12-11 19:58:48+00	ADMINISTRADOR	1111111111	00001	t
 \.
 
 
@@ -1120,6 +1213,54 @@ COPY public.token_blacklist_blacklistedtoken (id, blacklisted_at, token_id) FROM
 38	2026-12-13 23:02:24.582193+00	91
 39	2026-12-13 23:09:42.079714+00	88
 43	2026-12-13 23:09:42.182626+00	93
+44	2026-12-14 15:08:23.224914+00	100
+146	2026-12-17 14:32:48.534824+00	188
+147	2026-12-17 14:39:55.94851+00	189
+150	2026-12-17 14:40:09.928595+00	195
+50	2026-12-14 15:17:23.448727+00	103
+51	2026-12-14 15:33:18.361903+00	104
+52	2026-12-14 15:53:39.997222+00	109
+54	2026-12-14 16:19:14.065625+00	113
+55	2026-12-14 16:19:14.198285+00	99
+56	2026-12-14 16:25:00.752785+00	94
+57	2026-12-14 16:35:12.191552+00	97
+152	2026-12-17 15:25:45.618674+00	197
+153	2026-12-17 15:53:57.585172+00	198
+154	2026-12-17 16:21:45.389959+00	199
+63	2026-12-14 17:17:48.093358+00	118
+156	2026-12-17 17:08:31.555858+00	200
+65	2026-12-14 17:18:30.191722+00	116
+66	2026-12-14 17:18:46.299601+00	117
+158	2026-12-17 17:27:13.541482+00	201
+68	2026-12-14 17:32:49.365082+00	138
+70	2026-12-14 17:58:40.844094+00	141
+74	2026-12-14 17:59:26.124885+00	140
+77	2026-12-14 17:59:26.28046+00	142
+78	2026-12-14 18:15:31.765627+00	143
+80	2026-12-14 18:31:44.228873+00	145
+81	2026-12-15 13:54:38.125223+00	146
+83	2026-12-15 13:54:52.679914+00	147
+88	2026-12-15 13:54:52.825511+00	150
+89	2026-12-15 14:15:17.685705+00	153
+91	2026-12-15 14:48:17.099349+00	156
+93	2026-12-15 15:26:16.6052+00	115
+95	2026-12-15 15:38:16.568015+00	152
+97	2026-12-15 16:44:35.509853+00	161
+99	2026-12-15 16:44:37.45995+00	159
+105	2026-12-15 18:09:06.668395+00	163
+110	2026-12-15 18:17:01.216631+00	162
+113	2026-12-15 18:17:01.346338+00	166
+114	2026-12-15 18:18:17.990802+00	137
+116	2026-12-15 18:33:39.148041+00	168
+122	2026-12-15 18:39:01.135213+00	169
+125	2026-12-15 18:39:01.302294+00	170
+129	2026-12-15 18:39:01.476399+00	174
+130	2026-12-15 18:39:01.522434+00	175
+131	2026-12-15 18:39:01.560356+00	176
+132	2026-12-15 18:46:29.984728+00	165
+134	2026-12-17 14:00:16.834213+00	179
+136	2026-12-17 14:00:24.279612+00	178
+140	2026-12-17 14:00:56.183935+00	181
 \.
 
 
@@ -1217,6 +1358,90 @@ COPY public.token_blacklist_outstandingtoken (id, token, created_at, expires_at,
 91	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5NzgwNjgxMiwiaWF0IjoxNzk3MjAyMDEyLCJqdGkiOiI1OWY3YjcyN2U2ZTg0Mjk2OTMyODE3NjlhNTcwMGYxZiIsInVzZXJfaWQiOjd9.iZNsD3MqFk70Vz-So4Yhbt8OH4-DtnjJUOlOrxPWIag	\N	2026-12-20 22:46:52+00	\N	59f7b727e6e8429693281769a5700f1f
 92	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5NzgwNzc2MSwiaWF0IjoxNzk3MjAyOTYxLCJqdGkiOiI5M2IxMTVhNGMwZGU0ODJkODA1OWM2ZWQzNTJjOWI0MyIsInVzZXJfaWQiOjN9.FudyoVqYWDDdbvTXrOu8M70-rNkelqlFGnU6-re7z3g	2026-12-13 23:02:41.921093+00	2026-12-20 23:02:41+00	3	93b115a4c0de482d8059c6ed352c9b43
 93	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5NzgwODE4MiwiaWF0IjoxNzk3MjAzMzgyLCJqdGkiOiIxODI4MzUwYWE2MjY0OWUwYTE3OWQxNGJmNDYyZDJmNSIsInVzZXJfaWQiOjZ9.PQ_9OjuTEhpZeNH5yQ8V8gYlfInRTg6cbrTu0c2MOLY	\N	2026-12-20 23:09:42+00	\N	1828350aa62649e0a179d14bf462d2f5
+94	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDIzNiwiaWF0IjoxNzk3MjU5NDM2LCJqdGkiOiI0OGVlZjY5ZWIwNzk0Zjc2OGFlMmFlMTM1ZTI5Y2RhNyIsInVzZXJfaWQiOjd9.A1NT9jnGPZ2U0ZgPRRUHBLPeGUgT7ucCfhaZ2CM0fmc	2026-12-14 14:43:56.821785+00	2026-12-21 14:43:56+00	7	48eef69eb0794f768ae2ae135e29cda7
+95	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDI4OCwiaWF0IjoxNzk3MjU5NDg4LCJqdGkiOiI3MDU2YzVmYjQ5OTk0MmI1YmRmNWIzN2ZmMTJlNDliOCIsInVzZXJfaWQiOjZ9.uhd121_JGk1WAZTMHxDH1HyZ0HkCCZlQ92TphX8nzyY	2026-12-14 14:44:48.851641+00	2026-12-21 14:44:48+00	6	7056c5fb499942b5bdf5b37ff12e49b8
+96	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDMwOCwiaWF0IjoxNzk3MjU5NTA4LCJqdGkiOiJhYTNlZDU3NDBhMTk0NTBmOWU3NzI3NTk3NzY2N2NiMiIsInVzZXJfaWQiOjR9.G0TKMwBx9rAysyIljrfH2F7OFTudM02GE6OotMMntRA	2026-12-14 14:45:08.396573+00	2026-12-21 14:45:08+00	4	aa3ed5740a19450f9e77275977667cb2
+97	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDMxNiwiaWF0IjoxNzk3MjU5NTE2LCJqdGkiOiI5NjQ1ZjFjN2M2Mjg0YjQ1YmEwN2E1ZTJjOTUwNmIzMSIsInVzZXJfaWQiOjZ9.OreVugGaPqYCDH_37HMJ3HYgo0s18a70momffprUSoE	2026-12-14 14:45:16.179555+00	2026-12-21 14:45:16+00	6	9645f1c7c6284b45ba07a5e2c9506b31
+98	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDQyMiwiaWF0IjoxNzk3MjU5NjIyLCJqdGkiOiJmNjMyMGI3MjA2NDA0NjNhODQwZWIxODUxYTE3NjM4OSIsInVzZXJfaWQiOjZ9.7bmJ8upkk3TYRNsheutv3UlPFS3upZ8yRO22ZIZokyg	2026-12-14 14:47:02.951445+00	2026-12-21 14:47:02+00	6	f6320b720640463a840eb1851a176389
+99	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDQ1NCwiaWF0IjoxNzk3MjU5NjU0LCJqdGkiOiJkOWRhMTI4OGI3YmQ0YWQwYWI0NDFkOTgwYzZiN2EzZCIsInVzZXJfaWQiOjJ9.5Hwx_DlF-3kawYrE19rMAwh-05nHhpMitWkOfnpPtns	2026-12-14 14:47:34.278061+00	2026-12-21 14:47:34+00	2	d9da1288b7bd4ad0ab441d980c6b7a3d
+100	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NDU0MiwiaWF0IjoxNzk3MjU5NzQyLCJqdGkiOiJiYzk4MzU1MGRjNDY0N2NiOWVlZmM1NmZhZmNmOGMyZSIsInVzZXJfaWQiOjZ9.vKU5F_VoN4zLQmKYbdwBlqZG2Yt4JlTPHB5NZjA5rkg	2026-12-14 14:49:02.402171+00	2026-12-21 14:49:02+00	6	bc983550dc4647cb9eefc56fafcf8c2e
+101	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NTE0MCwiaWF0IjoxNzk3MjYwMzQwLCJqdGkiOiI2YTQwMjNiYWI5Y2M0Njk3OTIwMGNhNDhjYjFjYjNmOSIsInVzZXJfaWQiOjd9.zH_6lPZyba9JAAnTae9xKBwSAhnYAo0picqHDGIu2n0	2026-12-14 14:59:00.053934+00	2026-12-21 14:59:00+00	7	6a4023bab9cc46979200ca48cb1cb3f9
+102	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NTE3NiwiaWF0IjoxNzk3MjYwMzc2LCJqdGkiOiI1YWIyZWQ0NmU1NDM0NjY1YmIxMTA3NjRlMTQxOGZiYSIsInVzZXJfaWQiOjd9.CDyBIpBhU3Gc9RZA5b04CV2z2ZEMxl4q3jysG00JQiw	2026-12-14 14:59:36.313911+00	2026-12-21 14:59:36+00	7	5ab2ed46e5434665bb110764e1418fba
+103	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NTI5OSwiaWF0IjoxNzk3MjYwNDk5LCJqdGkiOiIzMzBiNGI4YWViZGY0ODc5ODRlMzViNjYzYmFkMzQ1YyIsInVzZXJfaWQiOjd9.TnF0nO8Gxs_Y7vuuap_fT_FGI3idqqg5oGasTG-Ehhk	2026-12-14 15:01:39.236432+00	2026-12-21 15:01:39+00	7	330b4b8aebdf487984e35b663bad345c
+104	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NjI0MywiaWF0IjoxNzk3MjYxNDQzLCJqdGkiOiIxNjI0YjAzYTlhMDI0ZjE5YTUyNjc1ZTBkODY0YWRmMCIsInVzZXJfaWQiOjd9.pK8QVDJBQAyWcguJVksDVZ1iWyk7zRNhOFaP_bChLws	\N	2026-12-21 15:17:23+00	\N	1624b03a9a024f19a52675e0d864adf0
+105	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NzUxNSwiaWF0IjoxNzk3MjYyNzE1LCJqdGkiOiIxMGQxOWYwYzQ5NTQ0OTY5OTM4NzQwMTJmNGIyZTg4ZCIsInVzZXJfaWQiOjExfQ.AFQHpYktm3WvsoIZPpXiS4l6nBfRnQBd6ydtaZlhC9c	2026-12-14 15:38:35.898007+00	2026-12-21 15:38:35+00	11	10d19f0c4954496993874012f4b2e88d
+106	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NzYwMCwiaWF0IjoxNzk3MjYyODAwLCJqdGkiOiJhMDdhODU5YjFhNjk0Mjc1YWRiZTUxYzhkMjU1MzdkYSIsInVzZXJfaWQiOjEyfQ.D61cU4uetXdvYFxE3H_5mBfT5nh9_0JKf7oyXuxfwRs	2026-12-14 15:40:00.060854+00	2026-12-21 15:40:00+00	12	a07a859b1a694275adbe51c8d25537da
+107	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2Nzk0MywiaWF0IjoxNzk3MjYzMTQzLCJqdGkiOiIzZTZkOGFiZWU5MzE0ZDJhOWE2YWMzNmI4N2ZkNDc0YyIsInVzZXJfaWQiOjEzfQ.h3_Pk1hDrr1vNQ3Grnavyd6RkVl0lCdz6_7mm0R9xag	2026-12-14 15:45:43.052601+00	2026-12-21 15:45:43+00	13	3e6d8abee9314d2a9a6ac36b87fd474c
+108	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2Nzk4OCwiaWF0IjoxNzk3MjYzMTg4LCJqdGkiOiJmZGQ4YTFlYzE4YWQ0NTViYjlhZmFiMDFkYjAyZmEzZSIsInVzZXJfaWQiOjExfQ.KxIsTZ3pK0tD4Y2WfDUJUks0eKhALgat8hUYDgIC7uU	2026-12-14 15:46:28.269126+00	2026-12-21 15:46:28+00	11	fdd8a1ec18ad455bb9afab01db02fa3e
+109	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2NzE5OCwiaWF0IjoxNzk3MjYyMzk4LCJqdGkiOiJiMDk5OTdiNDU0YmY0YzQxOGQ4ODc3NzMzNTRjYzA4NyIsInVzZXJfaWQiOjd9.EYOA3DyggRq_tMG7nnnjTc83TsMg6rfeRmdxYKSL4rY	\N	2026-12-21 15:33:18+00	\N	b09997b454bf4c418d887773354cc087
+111	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2ODU1NiwiaWF0IjoxNzk3MjYzNzU2LCJqdGkiOiJlMDUyMTdkMjQ2YzQ0NDVlODM3YzE3ODM2NTExZDM3OCIsInVzZXJfaWQiOjExfQ.DWevx-0UzGfJY7zG8y_DNi2eFiPRpwxMgKEm9kkwUBs	2026-12-14 15:55:56.977128+00	2026-12-21 15:55:56+00	11	e05217d246c4445e837c17836511d378
+112	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2ODYxOCwiaWF0IjoxNzk3MjYzODE4LCJqdGkiOiI5MDdlNTBmNDhiZTU0MTFhYWUwN2M2YjI0NjY0ZjkzMCIsInVzZXJfaWQiOjEzfQ.8x2JnEhyFjukXDzBV3K3hXQgtX4bo03pXWX6I9ShweY	2026-12-14 15:56:58.91363+00	2026-12-21 15:56:58+00	13	907e50f48be5411aae07c6b24664f930
+113	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2ODg5OSwiaWF0IjoxNzk3MjY0MDk5LCJqdGkiOiIxMzc3NDdlNGU3ZWY0ODI1OTAzMzU3Y2E0OTMzMmQzMCIsInVzZXJfaWQiOjEzfQ.JGthPe-SjulAWQZhJsPvH-4iZaXw3fWxEadipApXx2w	2026-12-14 16:01:39.522576+00	2026-12-21 16:01:39+00	13	137747e4e7ef4825903357ca49332d30
+114	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2OTkwNywiaWF0IjoxNzk3MjY1MTA3LCJqdGkiOiJlNGIwNzkxMTRiYTE0MTFkYWEwZTZiODFjMDQ3OTU0YSIsInVzZXJfaWQiOjEyfQ.zJuILRfPDosDXWXJsPO6DCMUnCi247HfhNjmYLlrts0	2026-12-14 16:18:27.235354+00	2026-12-21 16:18:27+00	12	e4b079114ba1411daa0e6b81c047954a
+115	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg2OTk1OCwiaWF0IjoxNzk3MjY1MTU4LCJqdGkiOiI1OGExNzUxNjg4ZGQ0MDhhOTc5ZDQ3MDM5MGExZDg4ZiIsInVzZXJfaWQiOjJ9.u9648emWxng1em3WU1BQ3lrcuVvQwhZayoJ89rw51LU	2026-12-14 16:19:18.08838+00	2026-12-21 16:19:18+00	2	58a1751688dd408a979d470390a1d88f
+116	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MDg3OSwiaWF0IjoxNzk3MjY2MDc5LCJqdGkiOiI2Yzg5OGU4MDM1OWM0YWQzOTFlNTcxNWVlMmE5MGM4ZiIsInVzZXJfaWQiOjExfQ.YNV5cf8EPE69CPJ7_aohvU4Ag4b3c93cBgoTG-u8jh0	2026-12-14 16:34:39.360794+00	2026-12-21 16:34:39+00	11	6c898e80359c4ad391e5715ee2a90c8f
+117	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MDkzMSwiaWF0IjoxNzk3MjY2MTMxLCJqdGkiOiJjNDcyNjJhNTVmZTQ0NjQ5OGI0Y2JmZWFkNjQ4MjJlYSIsInVzZXJfaWQiOjEzfQ.UNyy1mVqJYfKZpvbBpLg6Dtq0dz13S_grsNFRqGc8H8	2026-12-14 16:35:31.181324+00	2026-12-21 16:35:31+00	13	c47262a55fe446498b4cbfead64822ea
+118	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MDMwMCwiaWF0IjoxNzk3MjY1NTAwLCJqdGkiOiI1Mjg1MmFkMWJjYjY0ODg0YjU5MGRkMGQwZGQ0MDI3YiIsInVzZXJfaWQiOjd9.LR5IhEoKoq4uUJFh7xEMeiUZzeHrSiw0o0HvJvt-Tck	\N	2026-12-21 16:25:00+00	\N	52852ad1bcb64884b590dd0d0dd4027b
+120	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzUxMywiaWF0IjoxNzk3MjY4NzEzLCJqdGkiOiJhN2E1MzJmZTc2Zjc0MDJmYTNlMzM3MTVhYzE4NmRjZiIsInVzZXJfaWQiOjExfQ.lBbP4GLhNqv4ozTcjeEpWctMuqXnK71VyjpBS-jXn1o	2026-12-14 17:18:33.189599+00	2026-12-21 17:18:33+00	11	a7a532fe76f7402fa3e33715ac186dcf
+121	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzU4NiwiaWF0IjoxNzk3MjY4Nzg2LCJqdGkiOiI2ZWI4N2FiMzQzZWQ0ODM3YWI0YjI1OGE1MDg4MWU4OSIsInVzZXJfaWQiOjEzfQ.lRuentArybSKPOnSSAfEecNfdC9LA0_5SRf1PMczF5Y	2026-12-14 17:19:46.493076+00	2026-12-21 17:19:46+00	13	6eb87ab343ed4837ab4b258a50881e89
+122	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzYwMiwiaWF0IjoxNzk3MjY4ODAyLCJqdGkiOiIyOWE2NjViYTA5ZTI0YWI0YmRjOTUyNzM4MWJlZGY2OCIsInVzZXJfaWQiOjExfQ.qhQkfh6K2wrGoGCn8lmaKdDriHmFfnQRyYcJJIPuYFU	2026-12-14 17:20:02.234738+00	2026-12-21 17:20:02+00	11	29a665ba09e24ab4bdc9527381bedf68
+123	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzYzNywiaWF0IjoxNzk3MjY4ODM3LCJqdGkiOiIyZjVjOTNjNmJiODM0MDg0YjZhMDUxMzMyZDY3ZTRjNCIsInVzZXJfaWQiOjEzfQ.ow_HXkw1ZZXTNv_mrEwR9PV2fdKC0h0vtmewK52bfjM	2026-12-14 17:20:37.818291+00	2026-12-21 17:20:37+00	13	2f5c93c6bb834084b6a051332d67e4c4
+124	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzY1NiwiaWF0IjoxNzk3MjY4ODU2LCJqdGkiOiIwYzJhZDdiZmEzMGU0YTRmYmJmMzlmNDUxYzNiYTcyMCIsInVzZXJfaWQiOjEyfQ.pArxT7qjY1ITbjjSvpnE-r3Bo3YGq2wlNS_GQOtV3z4	2026-12-14 17:20:56.854866+00	2026-12-21 17:20:56+00	12	0c2ad7bfa30e4a4fbbf39f451c3ba720
+125	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3Mzc1OSwiaWF0IjoxNzk3MjY4OTU5LCJqdGkiOiJlYzU0NTQ2NjYzYzc0YjU4YjgyNmY5NDQwYmY4Zjk5YyIsInVzZXJfaWQiOjEyfQ.VdkSaaM340G2612ceFndSeu6hics-gRMHiUPZsRukMI	2026-12-14 17:22:39.24323+00	2026-12-21 17:22:39+00	12	ec54546663c74b58b826f9440bf8f99c
+126	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3Mzc3NywiaWF0IjoxNzk3MjY4OTc3LCJqdGkiOiIyODBjMjkyYTgyZTE0MjBkYTA4MDY0YWZiOGFjZGEyZiIsInVzZXJfaWQiOjExfQ.58RLZsZBqXROZYGMFR_GQ2PQ3nJZFfw8ft3093-okFk	2026-12-14 17:22:57.50944+00	2026-12-21 17:22:57+00	11	280c292a82e1420da08064afb8acda2f
+127	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzgwNSwiaWF0IjoxNzk3MjY5MDA1LCJqdGkiOiJmNGUzNDY5YzEyZDM0MTMxODA2MTUxMjJiYzUyODUyMiIsInVzZXJfaWQiOjEyfQ.Jsu4sWHXPQpcepnRm-LQ7IgihFUswBSWABJZunxmu7g	2026-12-14 17:23:25.825322+00	2026-12-21 17:23:25+00	12	f4e3469c12d3413180615122bc528522
+128	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3Mzg3NCwiaWF0IjoxNzk3MjY5MDc0LCJqdGkiOiJmODhkNzcxODI5OTc0NzBlODhmYjMxYWExNzMwMmViMCIsInVzZXJfaWQiOjExfQ.GXSBDKHxRtcCDRgk_NhYASC4s3F9DkuADzq4IwAfGWA	2026-12-14 17:24:34.655358+00	2026-12-21 17:24:34+00	11	f88d77182997470e88fb31aa17302eb0
+129	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzkxNCwiaWF0IjoxNzk3MjY5MTE0LCJqdGkiOiI5ZjcwZDU4YThlMTE0ODNkOTJjZDJjNTAzZDY3OGZhOSIsInVzZXJfaWQiOjEyfQ.RPehYwhlB8Nt0vw4Zq6AfamQcPZK5D5keytGOSKhBtQ	2026-12-14 17:25:14.684384+00	2026-12-21 17:25:14+00	12	9f70d58a8e11483d92cd2c503d678fa9
+130	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzkzOCwiaWF0IjoxNzk3MjY5MTM4LCJqdGkiOiI0YjgxZjFkY2Y4N2I0NDAwYWNhN2ZmMTI0YjcyNGNhZSIsInVzZXJfaWQiOjEyfQ.g-fAUaDltDlT-Q4JtQCXPg_yVzSxfLgRyjHoMWz2BJ4	2026-12-14 17:25:38.837828+00	2026-12-21 17:25:38+00	12	4b81f1dcf87b4400aca7ff124b724cae
+131	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3Mzk3MSwiaWF0IjoxNzk3MjY5MTcxLCJqdGkiOiJkZmNlYTcxOGU5OGI0OWI1YTI4ZjliYTNmMzdjMmU0YiIsInVzZXJfaWQiOjEyfQ.jEZa7-upuZMFnC3k9upzp63V2ap4PQ-8POrvk3TeXAI	2026-12-14 17:26:11.046174+00	2026-12-21 17:26:11+00	12	dfcea718e98b49b5a28f9ba3f37c2e4b
+132	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDAyNiwiaWF0IjoxNzk3MjY5MjI2LCJqdGkiOiIwYmU1YzdjZDIyNTc0ZjNiYWViN2U1MmZhMjJhNmQ2MCIsInVzZXJfaWQiOjEyfQ.G40bAoPVOfSTTcqxEkuiCsnAPtzr8vHVrCqCX-nPJ6w	2026-12-14 17:27:06.177859+00	2026-12-21 17:27:06+00	12	0be5c7cd22574f3baeb7e52fa22a6d60
+133	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDA1MSwiaWF0IjoxNzk3MjY5MjUxLCJqdGkiOiI3MmYxNGRjNTQ5OWE0NDVhOWY1MzhkZDlhYjhjODNjMyIsInVzZXJfaWQiOjEzfQ.kRUjeNXD1D2mRZGlk_ix6dH4SxYyciUixC5dnx54opo	2026-12-14 17:27:31.023877+00	2026-12-21 17:27:31+00	13	72f14dc5499a445a9f538dd9ab8c83c3
+134	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDA3MywiaWF0IjoxNzk3MjY5MjczLCJqdGkiOiI2YThhYTUxYmI4YmI0ZGFkOGEzNTRkZWU1NDQwNDcwYyIsInVzZXJfaWQiOjEyfQ.stRSw7kpAwD1bnAnobrRnBYltdRquQEehJGms6jkGEg	2026-12-14 17:27:53.548151+00	2026-12-21 17:27:53+00	12	6a8aa51bb8bb4dad8a354dee5440470c
+135	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDA5OCwiaWF0IjoxNzk3MjY5Mjk4LCJqdGkiOiJlNWQzYWQxZGQ5MGY0ZmU1OTk5ZjZkZWQ5YWYzMzAxYyIsInVzZXJfaWQiOjEzfQ.nZ-OVdCA2q9cVd5s1DtMFij1YzTFNaaaYME_4sswy0c	2026-12-14 17:28:18.519927+00	2026-12-21 17:28:18+00	13	e5d3ad1dd90f4fe5999f6ded9af3301c
+136	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDExOSwiaWF0IjoxNzk3MjY5MzE5LCJqdGkiOiJlMmQzNzc3ODkwMjQ0MjJmYWExMjlhMGI2YTQ4YTc2MyIsInVzZXJfaWQiOjEyfQ.tiYU8AjrJNvSYaFa3VFCOCuNJ13HITEuTKAe_4UdIOw	2026-12-14 17:28:39.734314+00	2026-12-21 17:28:39+00	12	e2d377789024422faa129a0b6a48a763
+137	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDE2NywiaWF0IjoxNzk3MjY5MzY3LCJqdGkiOiJkY2Y4N2Q1MDM3NjY0MDkyYWIxM2Y1ZmRlMzExYjRiMSIsInVzZXJfaWQiOjExfQ.CO01QeIfDzhHII6QayiuG9G124EwroxHgsbaCXg8CxA	2026-12-14 17:29:27.413567+00	2026-12-21 17:29:27+00	11	dcf87d5037664092ab13f5fde311b4b1
+138	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3MzQ2OCwiaWF0IjoxNzk3MjY4NjY4LCJqdGkiOiJkNjc3MDQzZWU0OGQ0YTVmOGE3MDVkNWEyODgzOWE4MyIsInVzZXJfaWQiOjd9.D3_aZxkEuDqcAAhQ-72cJkJmgaa2_UAXtZ0j00TUF7Q	\N	2026-12-21 17:17:48+00	\N	d677043ee48d4a5f8a705d5a28839a83
+140	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDQwOCwiaWF0IjoxNzk3MjY5NjA4LCJqdGkiOiIyZjY1NDc0ZDRhOWQ0YmNlOWQ5YTE2OTZiN2JlYzE5NCIsInVzZXJfaWQiOjEyfQ.fgdoKvLY-hcRhX3bUON7085TPYU8JpahLE-FkYhQHNU	2026-12-14 17:33:28.213751+00	2026-12-21 17:33:28+00	12	2f65474d4a9d4bce9d9a1696b7bec194
+141	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NDk5MSwiaWF0IjoxNzk3MjcwMTkxLCJqdGkiOiJjYTRmNDQzODU0ODg0OGM0YjBkMjcxMjdhOTJjMzNjNCIsInVzZXJfaWQiOjd9.1MakN5V0jkiyviHpcfFrgmlzcDk5vF2ymMfGDR9EA2I	2026-12-14 17:43:11.26319+00	2026-12-21 17:43:11+00	7	ca4f4438548848c4b0d27127a92c33c4
+142	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NTk2NiwiaWF0IjoxNzk3MjcxMTY2LCJqdGkiOiIwYTExYmQ3MzRiYjU0NjdjYjE4ZTg5MmM4YTFlZjQ0ZSIsInVzZXJfaWQiOjEyfQ.TrDjCVPI17tTOGNU9EnSAHiwlRWRL4wJWov9RNTfovo	\N	2026-12-21 17:59:26+00	\N	0a11bd734bb5467cb18e892c8a1ef44e
+143	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NTkyMCwiaWF0IjoxNzk3MjcxMTIwLCJqdGkiOiJkNjAyYjRiNDQwZjY0NDVkYmFlMDEwZmM3NjIyYjczZSIsInVzZXJfaWQiOjd9.oW2y4PEiRwKkP-Trc_3Q4FCXJ0_iPxBdLvdu4Avq_PI	\N	2026-12-21 17:58:40+00	\N	d602b4b440f6445dbae010fc7622b73e
+145	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NjkzMSwiaWF0IjoxNzk3MjcyMTMxLCJqdGkiOiIzN2Q1NTk1ZGYzN2U0Y2ExODkxMGRhN2E3MTcwNDVlOCIsInVzZXJfaWQiOjd9.DVleGVEfTtNoiEI7iE31wyK5vYRqK7DRURbXj7UZ_gE	\N	2026-12-21 18:15:31+00	\N	37d5595df37e4ca18910da7a717045e8
+146	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NzkwNywiaWF0IjoxNzk3MjczMTA3LCJqdGkiOiJlNWNmNzNkMmZiMzQ0YTEyYWYwNjZkMGEwNGRlMjE3NSIsInVzZXJfaWQiOjd9.XaZG-s0nIQCYqySxIqgZIhVKN_J9tyY5BJTxXYjLfqQ	2026-12-14 18:31:47.19525+00	2026-12-21 18:31:47+00	7	e5cf73d2fb344a12af066d0a04de2175
+147	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzg3NTk2NiwiaWF0IjoxNzk3MjcxMTY2LCJqdGkiOiI0NWRkOWU1ODZmYzI0YjRjOGY3MDQ5NzE5OWM0YTdkNCIsInVzZXJfaWQiOjEyfQ.QBdVdU9wngIxTcN8DOA2633S-neIvmKztq4CSpaZkoQ	\N	2026-12-21 17:59:26+00	\N	45dd9e586fc24b4c8f70497199c4a7d4
+150	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk0NzY5MiwiaWF0IjoxNzk3MzQyODkyLCJqdGkiOiJlYzEyOWQ5MTc3ODM0N2RjYjIwNTZiODJkZGUyMTVlZiIsInVzZXJfaWQiOjEyfQ.2Qe0qOFtmVeJIo6v4ef6RGy-In_3B5muFc2B_vcBfE8	\N	2026-12-22 13:54:52+00	\N	ec129d91778347dcb2056b82dde215ef
+151	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk0NzcwMywiaWF0IjoxNzk3MzQyOTAzLCJqdGkiOiJiMzNkOTZmMmI4YWU0MGRhYTNkMDdiNjdkMTZlYzI5MCIsInVzZXJfaWQiOjN9.92IThbT_WVysLHlbfZXoZU9YllvJfPQrbb3BQzo0bg0	2026-12-15 13:55:03.425583+00	2026-12-22 13:55:03+00	3	b33d96f2b8ae40daa3d07b67d16ec290
+152	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk0NzcxMSwiaWF0IjoxNzk3MzQyOTExLCJqdGkiOiI2Y2NhNDk4ZmZhNzk0ZjE2YTM0MjZlMzY2NGE0ZDQzZSIsInVzZXJfaWQiOjEyfQ.dtNRi4GuaJx65r9Nmux6TRUIqBvhxlyly46Hk_X9UL8	2026-12-15 13:55:11.149388+00	2026-12-22 13:55:11+00	12	6cca498ffa794f16a3426e3664a4d43e
+153	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk0NzY3OCwiaWF0IjoxNzk3MzQyODc4LCJqdGkiOiJlZTQzZjYxYWQxNmM0MThjOWMxNWU2ZjQyN2Y5OWEzYyIsInVzZXJfaWQiOjd9.DUtvtbrB6Gaa1cUFtwVQcaa391giJByDoPxgN5U0GZA	\N	2026-12-22 13:54:38+00	\N	ee43f61ad16c418c9c15e6f427f99a3c
+155	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1MDUwMCwiaWF0IjoxNzk3MzQ1NzAwLCJqdGkiOiIzMWIyYmQ5ZjljNzY0Y2U2YWE4MmY0YjM1MWQ1ODdhYyIsInVzZXJfaWQiOjF9.NC9WP4C4mEFHlpyPuqxCUgoBBPrQtrCMzPx-xtGrD6c	2026-12-15 14:41:40.667485+00	2026-12-22 14:41:40+00	1	31b2bd9f9c764ce6aa82f4b351d587ac
+156	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk0ODkxNywiaWF0IjoxNzk3MzQ0MTE3LCJqdGkiOiIwYjU0MTQzZmM0NDM0OTQxYjA3Nzc5NmU2OTgyZjZjNCIsInVzZXJfaWQiOjd9.Ue-ikoTELiJSe8K5ELeTSS8VDRCNMENtLfqeRDvFU6w	\N	2026-12-22 14:15:17+00	\N	0b54143fc4434941b077796e6982f6c4
+158	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1MTQ0NywiaWF0IjoxNzk3MzQ2NjQ3LCJqdGkiOiIzMmQ2ZDZiNTJiODU0YThlOWQ1NGIwMmJiMjIxN2I4OCIsInVzZXJfaWQiOjF9.cowgtrA10KVEexTmzIjbZwp4u6sxqLLckZcztV-rxAM	2026-12-15 14:57:27.976753+00	2026-12-22 14:57:27+00	1	32d6d6b52b854a8e9d54b02bb2217b88
+159	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1MzkwOCwiaWF0IjoxNzk3MzQ5MTA4LCJqdGkiOiIzNTQxMGJmOTU0YjY0YjY4ODhmMWJiNWFlODljZGEwOSIsInVzZXJfaWQiOjEyfQ.i0J9CAOhMzq3n3C_hSvVv0t6fnotk6wLmJneIk7hX8I	2026-12-15 15:38:28.063768+00	2026-12-22 15:38:28+00	12	35410bf954b64b6888f1bb5ae89cda09
+161	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1MDg5NywiaWF0IjoxNzk3MzQ2MDk3LCJqdGkiOiJhNzZkNjRmMmVkZWE0NzJhYjE3M2ZkYzU5M2E3ODcwMiIsInVzZXJfaWQiOjd9.QbKLIsd3m-UxuRlMJoCErUXg7a1yF80nFn9p0HKZQIo	\N	2026-12-22 14:48:17+00	\N	a76d64f2edea472ab173fdc593a78702
+162	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1Nzg4NCwiaWF0IjoxNzk3MzUzMDg0LCJqdGkiOiI5ZGIxZWQzNDk5NDM0ZDA1ODk3ZDRmYzNkZDg5NmMxNyIsInVzZXJfaWQiOjEyfQ.xj9TYCjkpO-TGixZLFdKsTOWXVWxRqXJ3Ixev0sTCTs	2026-12-15 16:44:44.853414+00	2026-12-22 16:44:44+00	12	9db1ed3499434d05897d4fc3dd896c17
+163	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1Nzg3NSwiaWF0IjoxNzk3MzUzMDc1LCJqdGkiOiIyNzVmYTUzYTdkNTY0Y2VkOTZhNTBhYzEyZmM2M2U4OCIsInVzZXJfaWQiOjd9.NEkNhVjix7V-UgDms6cHMeWy7QjMxZdNWLDqI6H0cuM	\N	2026-12-22 16:44:35+00	\N	275fa53a7d564ced96a50ac12fc63e88
+165	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2MzEyNiwiaWF0IjoxNzk3MzU4MzI2LCJqdGkiOiIzYmE5MTQ3OTljM2Y0NGNhYmYxNGJkN2MzZmUxMmVkOSIsInVzZXJfaWQiOjd9.20eS3keswWv7mTHiCI8LeWq8PrqmT1iWmMSOy-0UAqA	2026-12-15 18:12:06.781575+00	2026-12-22 18:12:06+00	7	3ba914799c3f44cabf14bd7c3fe12ed9
+166	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2MzQyMSwiaWF0IjoxNzk3MzU4NjIxLCJqdGkiOiIxMmE0YWJiMzU0YWQ0M2RmOTAwZGVkYjc2MmM4MTFmOCIsInVzZXJfaWQiOjEyfQ.Yg9DrU60oYcT0qa0cOQf0k9rPEyf5MpIvnmXgEWJjeQ	\N	2026-12-22 18:17:01+00	\N	12a4abb354ad43df900dedb762c811f8
+167	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2MzQ4MCwiaWF0IjoxNzk3MzU4NjgwLCJqdGkiOiIzOGJmYzI5Yjg4NTU0MmZjODM4ZmEwYmQ0ZjA3ZTBmMyIsInVzZXJfaWQiOjEzfQ.Y_iPK6cmvZNC1gDvHjVEyY97ItyAyxZ2uyyjrCIinBA	2026-12-15 18:18:00.789165+00	2026-12-22 18:18:00+00	13	38bfc29b885542fc838fa0bd4f07e0f3
+168	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2MzUwMSwiaWF0IjoxNzk3MzU4NzAxLCJqdGkiOiIzZTgzZGM2NDAwZTA0OTdkODU2OGM1ZGZjNzE5NGE2MyIsInVzZXJfaWQiOjExfQ.dijCEC1u_8Xbskta7MdihnAiMd4fRpUy9FRhT84xT-g	2026-12-15 18:18:21.412797+00	2026-12-22 18:18:21+00	11	3e83dc6400e0497d8568c5dfc7194a63
+169	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2MzY3OSwiaWF0IjoxNzk3MzU4ODc5LCJqdGkiOiJhYzA1OTZiNmM3NmU0NGU2YTZjMTJkYWE0NmMzM2U1MyIsInVzZXJfaWQiOjh9.uTnbVYkvzvEkC4GGDOGkH4SvxYVKXDcRGAmoYtZ5bLI	2026-12-15 18:21:19.291425+00	2026-12-22 18:21:19+00	8	ac0596b6c76e44e6a6c12daa46c33e53
+170	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDc0MSwiaWF0IjoxNzk3MzU5OTQxLCJqdGkiOiIwYjE1OTI2MGM0OTk0ZWNmYTIzNmZmNjg0NWExZDVmZCIsInVzZXJfaWQiOjh9.1Ab6hzuXuBVMbmUPtx4_4Jm93BBtuJZQtd9s-qAIyW4	\N	2026-12-22 18:39:01+00	\N	0b159260c4994ecfa236ff6845a1d5fd
+174	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDc0MSwiaWF0IjoxNzk3MzU5OTQxLCJqdGkiOiI3MWU0OTI5N2ZkZmI0YmNlOTgxODlhYWRmMTViMWIxNCIsInVzZXJfaWQiOjh9.tZRxTwULBn-mChWfpP3VYULSaH9CtQwvIq2uPTbOZHU	\N	2026-12-22 18:39:01+00	\N	71e49297fdfb4bce98189aadf15b1b14
+175	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDc0MSwiaWF0IjoxNzk3MzU5OTQxLCJqdGkiOiJjOTVkYWRkMjc1Y2Y0MDFjYTY4NTZhYjNlMjQ5MDE1MSIsInVzZXJfaWQiOjh9.u8SFMnka_gHEBNAp5Qty4dn_JxiA9yLUMZzol96kTos	\N	2026-12-22 18:39:01+00	\N	c95dadd275cf401ca6856ab3e2490151
+176	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDc0MSwiaWF0IjoxNzk3MzU5OTQxLCJqdGkiOiJmZjIyOGU5ZGEzODM0Y2M3ODVkNjFkMGZiODhmNTE2ZSIsInVzZXJfaWQiOjh9.luz3gUO479NFsux8Uov0VqZ7gz9_RvE4Np5h5IPwX8Y	\N	2026-12-22 18:39:01+00	\N	ff228e9da3834cc785d61d0fb88f516e
+177	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDc2NiwiaWF0IjoxNzk3MzU5OTY2LCJqdGkiOiJkYWM5OWVmMDE4YTY0ODJjYmIxY2UwMGYxNWEyNGUzZCIsInVzZXJfaWQiOjEzfQ.g43N3At3lngg1qj5hbD1DsQpOConoIwu8DBm3c7_yYs	2026-12-15 18:39:26.645108+00	2026-12-22 18:39:26+00	13	dac99ef018a6482cbb1ce00f15a24e3d
+178	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NTIwNSwiaWF0IjoxNzk3MzYwNDA1LCJqdGkiOiJhYmJjYTZiZGI4ODg0M2FjYjg3NDNiMzdmYzI3ZWJlNyIsInVzZXJfaWQiOjExfQ.b3JgnGYhaAAJwQxKBu4VMzxVY64R7O0wtzFN1QKxE8I	2026-12-15 18:46:45.805106+00	2026-12-22 18:46:45+00	11	abbca6bdb88843acb8743b37fc27ebe7
+179	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NTE4OSwiaWF0IjoxNzk3MzYwMzg5LCJqdGkiOiIyNDBhZDZhMjU1MGE0OWM1YjQ0NGZiYTg2YTBiM2IxNCIsInVzZXJfaWQiOjd9.ZnD-QSHlIH3v6h96FyaXZPbMpAyvb90m73LxGecMNYw	\N	2026-12-22 18:46:29+00	\N	240ad6a2550a49c5b444fba86a0b3b14
+181	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk2NDQxOSwiaWF0IjoxNzk3MzU5NjE5LCJqdGkiOiIwMzRlZGI4YTBkMTY0ZTkyYTg4Mzc4ZTlhZGRjMGViNSIsInVzZXJfaWQiOjExfQ.SzlwY4sJ8NUbhHIQ6J9K4zEpCjqJ0VEY2rF057dNenQ	\N	2026-12-22 18:33:39+00	\N	034edb8a0d164e92a88378e9addc0eb5
+187	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyMTQ5MywiaWF0IjoxNzk3NTE2NjkzLCJqdGkiOiJiZDgxMDM5NWFjYjY0MDIzYjZiMzUyMTMwY2FkZDcxNyIsInVzZXJfaWQiOjF9.lKcCzGdKgziHOUZy5w0iIZrwwPpDemj7iPoPDMl2h9k	2026-12-17 14:11:33.076103+00	2026-12-24 14:11:33+00	1	bd810395acb64023b6b352130cadd717
+188	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyMTUwMiwiaWF0IjoxNzk3NTE2NzAyLCJqdGkiOiI3NTg1ODlmMjEzMTg0NjYzODc0NGJjNjhiZjQyMzcyNSIsInVzZXJfaWQiOjJ9._1NF8EWhmcu7R_w0FfsRkqYGeCAzEsp-InoV-X0hHDM	2026-12-17 14:11:42.502484+00	2026-12-24 14:11:42+00	2	758589f2131846638744bc68bf423725
+189	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyMDg1NiwiaWF0IjoxNzk3NTE2MDU2LCJqdGkiOiJkZmYwMjJiYjIyZTc0YTZhOTJmMzI2ZmIzMTVkMjc1MSIsInVzZXJfaWQiOjExfQ.XUPrUDM4QL0mv1zabuas6kda7VXsspjMlXuEx0CPFUo	\N	2026-12-24 14:00:56+00	\N	dff022bb22e74a6a92f326fb315d2751
+195	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5Nzk1MzE3NiwiaWF0IjoxNzk3MzQ4Mzc2LCJqdGkiOiI5NDdhNGUyYWYyYjQ0NGRlYjEzZmI2ZTI0MTYzMjkzMSIsInVzZXJfaWQiOjJ9.OJwXCDgRiqgktHey3iqtgv4H0-KoZ0zRmJBJ1kQy1QM	\N	2026-12-22 15:26:16+00	\N	947a4e2af2b444deb13fb6e241632931
+197	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyMjc2OCwiaWF0IjoxNzk3NTE3OTY4LCJqdGkiOiJjMDlhNjlmNjdlNmY0OThhYjg1NDUyMmQyNjc4NzI1NyIsInVzZXJfaWQiOjJ9.c45WB3HKwr3xXVS1pj7hngbBdGrqx4lRcOOHyhdRQHA	\N	2026-12-24 14:32:48+00	\N	c09a69f67e6f498ab854522d26787257
+198	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyNTk0NSwiaWF0IjoxNzk3NTIxMTQ1LCJqdGkiOiJkNzE1MzYzNTY4MjQ0MzM0OTI3YWYwMDU2YmQwMTc4YiIsInVzZXJfaWQiOjJ9.50SMKo9VTgNALpCwji7QaVvgrScIMyFqvVhI_JEirOk	\N	2026-12-24 15:25:45+00	\N	d715363568244334927af0056bd0178b
+199	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyNzY4OSwiaWF0IjoxNzk3NTIyODg5LCJqdGkiOiJmYWQ1OGFiNGU1Yjg0NGUwYTcxMTQ0ZDA5ZTU5M2QzMSIsInVzZXJfaWQiOjJ9.Y-yE9rZt5XK8JAubFmEmudPmdHr8ZcelufxfG4ff-aU	2026-12-17 15:54:49.319087+00	2026-12-24 15:54:49+00	2	fad58ab4e5b844e0a71144d09e593d31
+200	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEyOTMxNSwiaWF0IjoxNzk3NTI0NTE1LCJqdGkiOiI0YWZhNzYyYTA5YWU0MmEwYmExYWU2YzNiNTgzMWEyMiIsInVzZXJfaWQiOjJ9.V_f1D45HrTXcm5YEiGFLID_yrteKDjOhgyJWJl5vG-8	2026-12-17 16:21:55.900836+00	2026-12-24 16:21:55+00	2	4afa762a09ae42a0ba1ae6c3b5831a22
+201	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEzMjExOSwiaWF0IjoxNzk3NTI3MzE5LCJqdGkiOiJhZDJiNzYyMThlOTM0ZjljYTVhY2ZlNzQ2NTNhYjVhYSIsInVzZXJfaWQiOjJ9.wcHD1RV7ZDjUZcpdYWwq38oKTg0lkNXcT3R2ZufciOs	2026-12-17 17:08:39.330107+00	2026-12-24 17:08:39+00	2	ad2b76218e934f9ca5acfe74653ab5aa
+202	eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODEzNDEyMywiaWF0IjoxNzk3NTI5MzIzLCJqdGkiOiI0NDE1NjkxNTAwOTc0YmI2YjYyN2I1MDQ2NTMwYjg5ZSIsInVzZXJfaWQiOjJ9.6Yq0jB4H_1Kt8B56Xnk-Qup_S-e-0SkIrsizUoH3U10	2026-12-17 17:42:03.393478+00	2026-12-24 17:42:03+00	2	4415691500974bb6b627b5046530b89e
 \.
 
 
@@ -1245,7 +1470,7 @@ SELECT pg_catalog.setval('public.auth_permission_id_seq', 72, true);
 -- Name: django_admin_log_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.django_admin_log_id_seq', 43, true);
+SELECT pg_catalog.setval('public.django_admin_log_id_seq', 57, true);
 
 
 --
@@ -1259,77 +1484,77 @@ SELECT pg_catalog.setval('public.django_content_type_id_seq', 18, true);
 -- Name: django_migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.django_migrations_id_seq', 30, true);
+SELECT pg_catalog.setval('public.django_migrations_id_seq', 34, true);
 
 
 --
 -- Name: herramientas_adeudotrabajador_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_adeudotrabajador_id_seq', 1, true);
+SELECT pg_catalog.setval('public.herramientas_adeudotrabajador_id_seq', 4, true);
 
 
 --
 -- Name: herramientas_detallekit_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_detallekit_id_seq', 7, true);
+SELECT pg_catalog.setval('public.herramientas_detallekit_id_seq', 14, true);
 
 
 --
 -- Name: herramientas_detalleordenmovimiento_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_detalleordenmovimiento_id_seq', 12, true);
+SELECT pg_catalog.setval('public.herramientas_detalleordenmovimiento_id_seq', 32, true);
 
 
 --
 -- Name: herramientas_historialmovimientolog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_historialmovimientolog_id_seq', 9, true);
+SELECT pg_catalog.setval('public.herramientas_historialmovimientolog_id_seq', 23, true);
 
 
 --
 -- Name: herramientas_insumo_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_insumo_id_seq', 5, true);
+SELECT pg_catalog.setval('public.herramientas_insumo_id_seq', 14, true);
 
 
 --
 -- Name: herramientas_itemunico_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_itemunico_id_seq', 2, true);
+SELECT pg_catalog.setval('public.herramientas_itemunico_id_seq', 4, true);
 
 
 --
 -- Name: herramientas_kit_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_kit_id_seq', 2, true);
+SELECT pg_catalog.setval('public.herramientas_kit_id_seq', 3, true);
 
 
 --
 -- Name: herramientas_ordenmovimiento_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_ordenmovimiento_id_seq', 8, true);
+SELECT pg_catalog.setval('public.herramientas_ordenmovimiento_id_seq', 20, true);
 
 
 --
 -- Name: herramientas_resguardoactual_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_resguardoactual_id_seq', 11, true);
+SELECT pg_catalog.setval('public.herramientas_resguardoactual_id_seq', 21, true);
 
 
 --
 -- Name: herramientas_stockconsumible_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_stockconsumible_id_seq', 4, true);
+SELECT pg_catalog.setval('public.herramientas_stockconsumible_id_seq', 11, true);
 
 
 --
@@ -1343,7 +1568,7 @@ SELECT pg_catalog.setval('public.herramientas_usuario_groups_id_seq', 1, false);
 -- Name: herramientas_usuario_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.herramientas_usuario_id_seq', 10, true);
+SELECT pg_catalog.setval('public.herramientas_usuario_id_seq', 14, true);
 
 
 --
@@ -1357,14 +1582,14 @@ SELECT pg_catalog.setval('public.herramientas_usuario_user_permissions_id_seq', 
 -- Name: token_blacklist_blacklistedtoken_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.token_blacklist_blacklistedtoken_id_seq', 43, true);
+SELECT pg_catalog.setval('public.token_blacklist_blacklistedtoken_id_seq', 163, true);
 
 
 --
 -- Name: token_blacklist_outstandingtoken_id_seq; Type: SEQUENCE SET; Schema: public; Owner: SuperUsuarioDB
 --
 
-SELECT pg_catalog.setval('public.token_blacklist_outstandingtoken_id_seq', 93, true);
+SELECT pg_catalog.setval('public.token_blacklist_outstandingtoken_id_seq', 202, true);
 
 
 --
@@ -1761,6 +1986,13 @@ CREATE INDEX herramientas_detallekit_kit_id_e7e4cddb ON public.herramientas_deta
 
 
 --
+-- Name: herramientas_detalleordenm_item_unico_reemplazado_id_10079d39; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX herramientas_detalleordenm_item_unico_reemplazado_id_10079d39 ON public.herramientas_detalleordenmovimiento USING btree (item_unico_reemplazado_id);
+
+
+--
 -- Name: herramientas_detalleordenmovimiento_insumo_id_02bd156e; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
 --
 
@@ -2013,6 +2245,62 @@ CREATE INDEX herramientas_usuario_username_565cc692_like ON public.herramientas_
 
 
 --
+-- Name: idx_adeudo_trab_estatus; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_adeudo_trab_estatus ON public.herramientas_adeudotrabajador USING btree (trabajador_id, estatus_pago);
+
+
+--
+-- Name: idx_item_insumo_estatus; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_item_insumo_estatus ON public.herramientas_itemunico USING btree (insumo_id, estatus_ubicacion);
+
+
+--
+-- Name: idx_log_destino_fecha; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_log_destino_fecha ON public.herramientas_historialmovimientolog USING btree (usuario_destino_id, fecha_hora DESC);
+
+
+--
+-- Name: idx_log_fecha_desc; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_log_fecha_desc ON public.herramientas_historialmovimientolog USING btree (fecha_hora DESC);
+
+
+--
+-- Name: idx_log_origen_fecha; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_log_origen_fecha ON public.herramientas_historialmovimientolog USING btree (usuario_origen_id, fecha_hora DESC);
+
+
+--
+-- Name: idx_orden_estatus_fecha; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_orden_estatus_fecha ON public.herramientas_ordenmovimiento USING btree (estatus, fecha_creacion DESC);
+
+
+--
+-- Name: idx_resguardo_insumo_activo; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_resguardo_insumo_activo ON public.herramientas_resguardoactual USING btree (insumo_id, activo);
+
+
+--
+-- Name: idx_resguardo_trab_activo; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
+--
+
+CREATE INDEX idx_resguardo_trab_activo ON public.herramientas_resguardoactual USING btree (trabajador_id, activo);
+
+
+--
 -- Name: token_blacklist_outstandingtoken_jti_hex_d9bdf6f7_like; Type: INDEX; Schema: public; Owner: SuperUsuarioDB
 --
 
@@ -2128,6 +2416,14 @@ ALTER TABLE ONLY public.herramientas_detallekit
 
 ALTER TABLE ONLY public.herramientas_detalleordenmovimiento
     ADD CONSTRAINT herramientas_detalle_item_unico_id_09144b93_fk_herramien FOREIGN KEY (item_unico_id) REFERENCES public.herramientas_itemunico(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: herramientas_detalleordenmovimiento herramientas_detalle_item_unico_reemplaza_10079d39_fk_herramien; Type: FK CONSTRAINT; Schema: public; Owner: SuperUsuarioDB
+--
+
+ALTER TABLE ONLY public.herramientas_detalleordenmovimiento
+    ADD CONSTRAINT herramientas_detalle_item_unico_reemplaza_10079d39_fk_herramien FOREIGN KEY (item_unico_reemplazado_id) REFERENCES public.herramientas_itemunico(id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -2414,5 +2710,5 @@ ALTER TABLE ONLY public.token_blacklist_outstandingtoken
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 7RuTyxwk6oFJw4ki2eGv676f8359IJPsYgAmDOdtIKZv65eyAkWQy3gZPdbzdMY
+\unrestrict uQgJrFVEG5ujYRyxWu3CEmKgKBndcaMdVYbWbSSIzJWJLW3DDkse9tnSBATBcQE
 

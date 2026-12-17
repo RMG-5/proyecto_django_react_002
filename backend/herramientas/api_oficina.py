@@ -66,14 +66,13 @@ def solo_admin(request):
 # ==========================================
 
 
-@router.get("/usuarios", response=list[UsuarioAdminOut])
+@router.get("/usuarios", response=list[UsuarioAdminOut], tags=["Oficina - Personal"])
 def listar_usuarios_oficina(
     request,
     rol: str | None = None,
     solo_activos: bool | None = None,
     buscar: str | None = None,
 ):
-    """Directorio completo de personal para la tabla administrativa."""
     solo_admin(request)
     qs = Usuario.objects.filter(is_superuser=False)
     if solo_activos is not None:
@@ -90,9 +89,12 @@ def listar_usuarios_oficina(
     return qs.order_by("-is_active", "first_name", "username")
 
 
-@router.post("/usuarios", response={201: UsuarioAdminOut, 400: ErrorOut})
+@router.post(
+    "/usuarios",
+    response={201: UsuarioAdminOut, 400: ErrorOut},
+    tags=["Oficina - Personal"],
+)
 def crear_usuario_oficina(request, payload: UsuarioCreateIn):
-    """Da de alta un nuevo trabajador, almacenista o administrador."""
     solo_admin(request)
     username_limpio = payload.username.strip().lower()
 
@@ -140,9 +142,10 @@ def crear_usuario_oficina(request, payload: UsuarioCreateIn):
     ["PUT", "PATCH"],
     "/usuarios/{usuario_id}",
     response={200: UsuarioAdminOut, 400: ErrorOut},
+    tags=["Oficina - Personal"],
 )
 def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateIn):
-    """Edita datos, cambia rol o restablece la contraseña (soporta PUT y PATCH)."""
+    """Actualiza los datos de un trabajador, incluyendo su contraseña si se proporciona."""
     solo_admin(request)
     usuario = get_object_or_404(Usuario, id=usuario_id)
     datos = payload.dict(exclude_unset=True)
@@ -180,6 +183,7 @@ def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateI
 @router.post(
     "/usuarios/{trabajador_id}/baja",
     response={200: list[AdeudoOut], 400: ErrorOut},
+    tags=["Oficina - Personal"],
 )
 def dar_baja_trabajador(request, trabajador_id: int):
     """Desactiva al trabajador y convierte sus resguardos no devueltos en adeudos."""
@@ -194,7 +198,11 @@ def dar_baja_trabajador(request, trabajador_id: int):
         return 400, {"detail": e.message}
 
 
-@router.post("/usuarios/{usuario_id}/reactivar", response=UsuarioAdminOut)
+@router.post(
+    "/usuarios/{usuario_id}/reactivar",
+    response=UsuarioAdminOut,
+    tags=["Oficina - Personal"],
+)
 def reactivar_usuario_oficina(request, usuario_id: int):
     """Reactiva un trabajador previamente dado de baja."""
     solo_admin(request)
@@ -209,7 +217,7 @@ def reactivar_usuario_oficina(request, usuario_id: int):
 # ==========================================
 
 
-@router.get("/insumos", response=list[InsumoOut])
+@router.get("/insumos", response=list[InsumoOut], tags=["Oficina - Catálogos"])
 def listar_insumos_oficina(
     request, solo_activos: bool = True, categoria: str | None = None
 ):
@@ -227,13 +235,14 @@ def listar_insumos_oficina(
     return qs.order_by("-activo", "nombre")
 
 
-@router.post("/insumos", response={201: InsumoOut, 400: ErrorOut})
+@router.post(
+    "/insumos", response={201: InsumoOut, 400: ErrorOut}, tags=["Oficina - Catálogos"]
+)
 @transaction.atomic
 def crear_insumo(request, payload: InsumoIn):
     """Crea un nuevo insumo o herramienta en el catálogo."""
     solo_admin(request)
     insumo = Insumo.objects.create(creado_por=request.auth, **payload.dict())
-    # Si es consumible, inicializamos su registro de stock en 0 automáticamente
     if insumo.tipo_control == Insumo.TipoControl.CANTIDAD:
         StockConsumible.objects.create(
             creado_por=request.auth, insumo=insumo, cantidad_disponible=0
@@ -241,19 +250,26 @@ def crear_insumo(request, payload: InsumoIn):
     return 201, insumo
 
 
-@router.put("/insumos/{insumo_id}", response=InsumoOut)
+@router.api_operation(
+    ["PUT", "PATCH"],
+    "/insumos/{insumo_id}",
+    response=InsumoOut,
+    tags=["Oficina - Catálogos"],
+)
 def actualizar_insumo(request, insumo_id: int, payload: InsumoIn):
     """Actualiza los datos de un insumo o herramienta."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=insumo_id)
-    for attr, value in payload.dict().items():
+    for attr, value in payload.dict(exclude_unset=True).items():
         setattr(insumo, attr, value)
     insumo.modificado_por = request.auth
     insumo.save()
     return insumo
 
 
-@router.delete("/insumos/{insumo_id}", response={204: None})
+@router.delete(
+    "/insumos/{insumo_id}", response={204: None}, tags=["Oficina - Catálogos"]
+)
 def desactivar_insumo(request, insumo_id: int):
     """Borrado lógico (soft-delete) para no romper el historial de movimientos."""
     solo_admin(request)
@@ -264,7 +280,11 @@ def desactivar_insumo(request, insumo_id: int):
     return 204, None
 
 
-@router.post("/insumos/{insumo_id}/reactivar", response=InsumoOut)
+@router.post(
+    "/insumos/{insumo_id}/reactivar",
+    response=InsumoOut,
+    tags=["Oficina - Catálogos"],
+)
 def reactivar_insumo(request, insumo_id: int):
     """Reactiva un insumo previamente desactivado."""
     solo_admin(request)
@@ -275,7 +295,7 @@ def reactivar_insumo(request, insumo_id: int):
     return insumo
 
 
-@router.get("/kits", response=list[KitOut])
+@router.get("/kits", response=list[KitOut], tags=["Oficina - Catálogos"])
 def listar_kits_oficina(request):
     """Lista todos los kits activos para administración."""
     solo_admin(request)
@@ -286,7 +306,7 @@ def listar_kits_oficina(request):
     )
 
 
-@router.post("/kits", response={201: KitOut})
+@router.post("/kits", response={201: KitOut}, tags=["Oficina - Catálogos"])
 @transaction.atomic
 def crear_kit(request, payload: KitIn):
     """Crea un nuevo kit predefinido."""
@@ -304,7 +324,12 @@ def crear_kit(request, payload: KitIn):
     return 201, kit
 
 
-@router.put("/kits/{kit_id}", response=KitOut)
+@router.api_operation(
+    ["PUT", "PATCH"],
+    "/kits/{kit_id}",
+    response=KitOut,
+    tags=["Oficina - Catálogos"],
+)
 @transaction.atomic
 def actualizar_kit(request, kit_id: int, payload: KitIn):
     """Actualiza los datos de un kit y reemplaza su detalle de insumos."""
@@ -315,6 +340,7 @@ def actualizar_kit(request, kit_id: int, payload: KitIn):
     kit.activo = payload.activo
     kit.modificado_por = request.auth
     kit.save()
+
     kit.items.all().delete()
     for item in payload.items:
         DetalleKit.objects.create(
@@ -323,7 +349,7 @@ def actualizar_kit(request, kit_id: int, payload: KitIn):
     return kit
 
 
-@router.delete("/kits/{kit_id}", response={204: None})
+@router.delete("/kits/{kit_id}", response={204: None}, tags=["Oficina - Catálogos"])
 def eliminar_kit(request, kit_id: int):
     """Elimina físicamente un Kit."""
     solo_admin(request)
@@ -333,11 +359,11 @@ def eliminar_kit(request, kit_id: int):
 
 
 # ==========================================
-#  Inventario Físico, Órdenes y Adeudos
+#  Inventario Físico
 # ==========================================
 
 
-@router.get("/items-unicos", response=list[ItemUnicoOut])
+@router.get("/items-unicos", response=list[ItemUnicoOut], tags=["Oficina - Inventario"])
 def listar_items_unicos(
     request, insumo_id: int | None = None, estatus: str | None = None
 ):
@@ -351,7 +377,11 @@ def listar_items_unicos(
     return qs.order_by("-fecha_creacion")
 
 
-@router.post("/items-unicos", response={201: ItemUnicoOut, 400: ErrorOut})
+@router.post(
+    "/items-unicos",
+    response={201: ItemUnicoOut, 400: ErrorOut},
+    tags=["Oficina - Inventario"],
+)
 def registrar_item_unico(request, payload: ItemUnicoIn):
     """Registra una nueva herramienta con número de serie."""
     solo_admin(request)
@@ -369,7 +399,12 @@ def registrar_item_unico(request, payload: ItemUnicoIn):
     return 201, item
 
 
-@router.patch("/items-unicos/{item_id}", response=ItemUnicoOut)
+@router.api_operation(
+    ["PUT", "PATCH"],
+    "/items-unicos/{item_id}",
+    response=ItemUnicoOut,
+    tags=["Oficina - Inventario"],
+)
 def actualizar_item_unico(request, item_id: int, payload: ItemUnicoUpdateIn):
     """Permite enviar a reparación, dar de baja o actualizar estado físico."""
     solo_admin(request)
@@ -381,7 +416,11 @@ def actualizar_item_unico(request, item_id: int, payload: ItemUnicoUpdateIn):
     return item
 
 
-@router.get("/stocks-consumibles", response=list[StockConsumibleOut])
+@router.get(
+    "/stocks-consumibles",
+    response=list[StockConsumibleOut],
+    tags=["Oficina - Inventario"],
+)
 def listar_stocks_consumibles(request, solo_con_existencia: bool = True):
     """Lista existencias por volumen (consumibles/EPP)."""
     solo_admin(request)
@@ -391,7 +430,11 @@ def listar_stocks_consumibles(request, solo_con_existencia: bool = True):
     return qs.order_by("insumo__nombre")
 
 
-@router.post("/consumibles/entrada", response={200: InsumoOut, 400: ErrorOut})
+@router.post(
+    "/consumibles/entrada",
+    response={200: InsumoOut, 400: ErrorOut},
+    tags=["Oficina - Inventario"],
+)
 @transaction.atomic
 def registrar_entrada_consumible(request, payload: EntradaConsumibleIn):
     """Registra la entrada de consumibles al almacén."""
@@ -415,7 +458,14 @@ def registrar_entrada_consumible(request, payload: EntradaConsumibleIn):
     return 200, insumo
 
 
-@router.get("/ordenes", response=list[OrdenOficinaOut])
+# ==========================================
+#  Órdenes y Adeudos
+# ==========================================
+
+
+@router.get(
+    "/ordenes", response=list[OrdenOficinaOut], tags=["Oficina - Órdenes y Adeudos"]
+)
 def listar_todas_ordenes(
     request, estatus: str | None = None, tipo_movimiento: str | None = None
 ):
@@ -436,7 +486,9 @@ def listar_todas_ordenes(
 
 
 @router.post(
-    "/ordenes/{orden_id}/aprobar", response={200: OrdenOficinaOut, 400: ErrorOut}
+    "/ordenes/{orden_id}/aprobar",
+    response={200: OrdenOficinaOut, 400: ErrorOut},
+    tags=["Oficina - Órdenes y Adeudos"],
 )
 def aprobar_orden_oficina(request, orden_id: int):
     """Oficina aprueba una solicitud creada por un trabajador."""
@@ -452,7 +504,9 @@ def aprobar_orden_oficina(request, orden_id: int):
 
 
 @router.post(
-    "/ordenes/{orden_id}/rechazar", response={200: OrdenOficinaOut, 400: ErrorOut}
+    "/ordenes/{orden_id}/rechazar",
+    response={200: OrdenOficinaOut, 400: ErrorOut},
+    tags=["Oficina - Órdenes y Adeudos"],
 )
 def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
     """Rechaza una solicitud pendiente dejando constancia del motivo."""
@@ -470,7 +524,7 @@ def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
     return 200, orden
 
 
-@router.get("/adeudos", response=list[AdeudoOut])
+@router.get("/adeudos", response=list[AdeudoOut], tags=["Oficina - Órdenes y Adeudos"])
 def listar_todos_adeudos(request, solo_pendientes: bool = True):
     """Lista todos los adeudos de trabajadores."""
     solo_admin(request)
@@ -482,7 +536,11 @@ def listar_todos_adeudos(request, solo_pendientes: bool = True):
     return qs.order_by("-fecha_incidente")
 
 
-@router.post("/adeudos/{adeudo_id}/saldar", response=AdeudoOut)
+@router.post(
+    "/adeudos/{adeudo_id}/saldar",
+    response=AdeudoOut,
+    tags=["Oficina - Órdenes y Adeudos"],
+)
 def saldar_adeudo(request, adeudo_id: int, payload: SaldarAdeudoIn):
     """Marca un adeudo como pagado y quita automáticamente la alerta roja al trabajador."""
     solo_admin(request)
@@ -502,7 +560,11 @@ def saldar_adeudo(request, adeudo_id: int, payload: SaldarAdeudoIn):
 # ==========================================
 
 
-@router.get("/historial", response=list[HistorialLogOut])
+@router.get(
+    "/historial",
+    response=list[HistorialLogOut],
+    tags=["Oficina - Auditoría y Reportes"],
+)
 def consultar_historial_movimientos(
     request,
     trabajador_id: int | None = None,
@@ -790,7 +852,7 @@ def _llenar_hoja_inventario(ws) -> tuple[str, list[int]]:
     return f"Inventario_Global_{datetime.now():%Y%m%d}.xlsx", anchos
 
 
-@router.get("/reportes/excel")
+@router.get("/reportes/excel", tags=["Oficina - Auditoría y Reportes"])
 def exportar_reporte_excel(
     request, tipo: str = "inventario", trabajador_id: int | None = None
 ):
