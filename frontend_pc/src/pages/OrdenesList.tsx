@@ -123,7 +123,7 @@ export function OrdenesList() {
   const aprobarOrden = async (ordenId: number) => {
     setProcesandoAccion(true);
     try {
-      await api.post(`/ordenes/${ordenId}/aprobar`);
+      await api.post(`/oficina/ordenes/${ordenId}/aprobar`);
       message.success(
         `Orden #${ordenId} aprobada y enviada a ventanilla de almacén`,
       );

@@ -5,10 +5,11 @@ from typing import Literal
 from ninja import Schema
 from pydantic import Field
 
+# ==========================================
+# Esquemas de Importaciones y Usuarios
+# ==========================================
 
-# ==========================================
-# ESQUEMAS DE AUTENTICACIÓN Y USUARIO
-# ==========================================
+
 class UsuarioOut(Schema):
     """Esquema de salida para representar la información de un usuario."""
 
@@ -39,12 +40,12 @@ class UsuarioAdminOut(Schema):
 class UsuarioCreateIn(Schema):
     """Esquema de entrada para crear un nuevo usuario."""
 
-    username: str
+    username: str = Field(min_length=3, max_length=100)
     password: str
     first_name: str = ""
     last_name: str = ""
     email: str = ""
-    rol: Literal["TRABAJADOR", "ALMACENISTA", "ADMINISTRADOR"]
+    rol: Literal["ADMINISTRADOR", "ALMACENISTA", "TRABAJADOR"] = "TRABAJADOR"
     telefono: str | None = None
     numero_empleado: str | None = None
 
@@ -55,20 +56,23 @@ class UsuarioUpdateIn(Schema):
     first_name: str | None = None
     last_name: str | None = None
     email: str | None = None
-    rol: str | None = None
+    rol: Literal["ADMINISTRADOR", "ALMACENISTA", "TRABAJADOR"] | None = None
     telefono: str | None = None
     numero_empleado: str | None = None
-    password: str | None = None  # Opcional: solo si se desea restablecer clave
+    is_active: bool | None = None
+    password: str | None = None
 
 
 # ==========================================
-# ESQUEMAS DE ÓRDENES Y MOVIMIENTOS
+# Esquemas de Órdenes y Tokens
 # ==========================================
+
+
 class ItemSolicitadoIn(Schema):
     """Esquema de entrada para representar un item solicitado en una orden."""
 
     insumo_id: int
-    cantidad: int = 1
+    cantidad: int = Field(default=1, gt=0)
     item_unico_id: int | None = None
 
 
@@ -135,11 +139,6 @@ class OrdenOut(Schema):
         return str(obj.folio)
 
 
-# ==========================================
-# ESQUEMAS DE TOKENS Y VALIDACIÓN EN CAMPO
-# ==========================================
-
-
 class TokenGeneradoOut(Schema):
     """Esquema de salida para representar la información de un token generado para una orden."""
 
@@ -159,7 +158,7 @@ class ValidarTokenIn(Schema):
 
 
 # ==========================================
-# ESQUEMAS DE RESGUARDO Y ADEUDOS (TRABAJADOR)
+# Esquemas de Resguardos y Adeudos
 # ==========================================
 
 
@@ -233,7 +232,7 @@ class AdeudoOut(Schema):
 
 
 # ==========================================
-# ESQUEMAS DE CATÁLOGO E INVENTARIO (OFICINA)
+# Esquemas de Catálogo, Kits y Series
 # ==========================================
 
 
@@ -243,9 +242,9 @@ class InsumoIn(Schema):
     nombre: str
     descripcion: str = ""
     categoria: str
-    tipo_control: str
-    precio_referencia: Decimal = Decimal("0.00")
-    stock_minimo: int = 5
+    tipo_control: Literal["SERIE", "CONSUMIBLE"]
+    precio_referencia: Decimal = Field(default=Decimal("0.00"), ge=0)
+    stock_minimo: int = Field(default=5, ge=0)
     activo: bool = True
 
 
@@ -299,7 +298,7 @@ class DetalleKitIn(Schema):
     """Esquema de entrada para representar el detalle de un kit de herramientas."""
 
     insumo_id: int
-    cantidad: int = 1
+    cantidad: int = Field(default=1, gt=0)
 
 
 class DetalleKitOut(Schema):
@@ -338,8 +337,8 @@ class ItemUnicoIn(Schema):
     """Esquema de entrada para representar la información de un item único (herramienta con número de serie)."""
 
     insumo_id: int
-    numero_serie: str
-    estado_fisico: str = "NUEVO"
+    numero_serie: str = Field(min_length=1)
+    estado_fisico: Literal["NUEVO", "BUENO", "DESGASTADO", "DANADO"] = "NUEVO"
     fecha_compra: date | None = None
     costo_compra: Decimal | None = None
 
@@ -348,7 +347,17 @@ class ItemUnicoUpdateIn(Schema):
     """Esquema de entrada para actualizar la información de un item único (herramienta con número de serie)."""
 
     estado_fisico: str | None = None
-    estatus_ubicacion: str | None = None
+    estatus_ubicacion: (
+        Literal[
+            "EN_ALMACEN",
+            "ASIGNADO",
+            "EN_RESGUARDO",
+            "EN_REPARACION",
+            "BAJA_DETERIORO",
+            "BAJA_PERDIDA",
+        ]
+        | None
+    ) = None
     costo_compra: Decimal | None = None
 
 
@@ -373,13 +382,13 @@ class EntradaConsumibleIn(Schema):
     """Esquema de entrada para registrar la entrada de un insumo consumible al inventario."""
 
     insumo_id: int
-    cantidad_sumar: int
+    cantidad_sumar: int = Field(gt=0)
     fecha_ultima_compra: date | None = None
-    precio_ultima_compra: Decimal | None = None
+    precio_ultima_compra: Decimal | None = Field(default=None, ge=0)
 
 
 # ==========================================
-# ESQUEMAS DE OPERACIONES DE OFICINA
+# Esquemas de Operaciones de Oficina, Historial y Errores
 # ==========================================
 
 
@@ -393,7 +402,7 @@ class ReportarRoturaIn(Schema):
     """Esquema de entrada para reportar la rotura de un item único."""
 
     resguardo_id: int
-    cantidad: int = 1
+    cantidad: int = Field(default=1, gt=0)
     motivo: str = ""
 
 
@@ -444,12 +453,7 @@ class OrdenOficinaOut(OrdenOut):
 class RechazarOrdenIn(Schema):
     """Esquema de entrada para rechazar una orden de movimiento."""
 
-    motivo_rechazo: str
-
-
-# ==========================================
-# ESQUEMAS DE HISTORIAL DE MOVIMIENTOS
-# ==========================================
+    motivo_rechazo: str = Field(min_length=5)
 
 
 class HistorialLogOut(Schema):

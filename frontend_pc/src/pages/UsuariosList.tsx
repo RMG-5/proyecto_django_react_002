@@ -285,7 +285,7 @@ export function UsuariosList() {
     setProcesandoBaja(true);
     try {
       const { data: adeudosGenerados } = await api.post(
-        `/usuarios/${usuarioBaja.id}/baja`,
+        `/oficina/usuarios/${usuarioBaja.id}/baja`,
       );
       if (adeudosGenerados.length > 0) {
         message.warning(

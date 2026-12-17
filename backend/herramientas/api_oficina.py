@@ -18,6 +18,7 @@ from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import services
 from .models import (
     AdeudoTrabajador,
     DetalleKit,
@@ -51,22 +52,169 @@ from .schemas import (
     UsuarioUpdateIn,
 )
 
-router = Router(tags=["Panel Oficina (CRUD y Reportes)"])
+router = Router()
 
 
 def solo_admin(request):
+    """Verifica que el usuario autenticado sea administrador de oficina o superusuario."""
     if request.auth.rol != Usuario.Rol.ADMINISTRADOR and not request.auth.is_superuser:
         raise HttpError(403, "Acceso exclusivo para administradores de oficina.")
 
 
-# ==============================================================================
-# 1. CRUD DE CATÁLOGO DE INSUMOS
-# ==============================================================================
+# ==========================================
+#   Gestión de Personal
+# ==========================================
+
+
+@router.get("/usuarios", response=list[UsuarioAdminOut])
+def listar_usuarios_oficina(
+    request,
+    rol: str | None = None,
+    solo_activos: bool | None = None,
+    buscar: str | None = None,
+):
+    """Directorio completo de personal para la tabla administrativa."""
+    solo_admin(request)
+    qs = Usuario.objects.filter(is_superuser=False)
+    if solo_activos is not None:
+        qs = qs.filter(is_active=solo_activos)
+    if rol:
+        qs = qs.filter(rol=rol)
+    if buscar:
+        qs = qs.filter(
+            Q(username__icontains=buscar)
+            | Q(first_name__icontains=buscar)
+            | Q(last_name__icontains=buscar)
+            | Q(numero_empleado__icontains=buscar)
+        )
+    return qs.order_by("-is_active", "first_name", "username")
+
+
+@router.post("/usuarios", response={201: UsuarioAdminOut, 400: ErrorOut})
+def crear_usuario_oficina(request, payload: UsuarioCreateIn):
+    """Da de alta un nuevo trabajador, almacenista o administrador."""
+    solo_admin(request)
+    username_limpio = payload.username.strip().lower()
+
+    validador_user = UnicodeUsernameValidator()
+    try:
+        validador_user(username_limpio)
+    except DjangoValidationError as e:
+        return 400, {"detail": f"Nombre de usuario inválido: {', '.join(e.messages)}"}
+
+    if Usuario.objects.filter(username__iexact=username_limpio).exists():
+        return 400, {
+            "detail": f"El nombre de usuario '{username_limpio}' ya está en uso."
+        }
+
+    if (
+        payload.numero_empleado
+        and Usuario.objects.filter(numero_empleado=payload.numero_empleado).exists()
+    ):
+        return 400, {
+            "detail": f"El número de empleado '{payload.numero_empleado}' ya existe."
+        }
+
+    usuario = Usuario(
+        username=username_limpio,
+        first_name=payload.first_name.strip(),
+        last_name=payload.last_name.strip(),
+        email=payload.email.strip(),
+        rol=payload.rol,
+        telefono=payload.telefono,
+        numero_empleado=payload.numero_empleado or None,
+        is_active=True,
+    )
+
+    try:
+        validate_password(payload.password, user=usuario)
+    except DjangoValidationError as e:
+        return 400, {"detail": " ".join(e.messages)}
+
+    usuario.password = make_password(payload.password)
+    usuario.save()
+    return 201, usuario
+
+
+@router.api_operation(
+    ["PUT", "PATCH"],
+    "/usuarios/{usuario_id}",
+    response={200: UsuarioAdminOut, 400: ErrorOut},
+)
+def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateIn):
+    """Edita datos, cambia rol o restablece la contraseña (soporta PUT y PATCH)."""
+    solo_admin(request)
+    usuario = get_object_or_404(Usuario, id=usuario_id)
+    datos = payload.dict(exclude_unset=True)
+
+    nuevo_num = datos.get("numero_empleado")
+    if (
+        nuevo_num
+        and Usuario.objects.filter(numero_empleado=nuevo_num)
+        .exclude(id=usuario_id)
+        .exists()
+    ):
+        return 400, {
+            "detail": f"El número de empleado '{nuevo_num}' pertenece a otro usuario."
+        }
+
+    if "numero_empleado" in datos and not datos["numero_empleado"]:
+        datos["numero_empleado"] = None
+
+    nueva_clave = datos.pop("password", None)
+    for attr, value in datos.items():
+        if value is not None:
+            setattr(usuario, attr, value)
+
+    if nueva_clave and nueva_clave.strip():
+        try:
+            validate_password(nueva_clave.strip(), user=usuario)
+        except DjangoValidationError as e:
+            return 400, {"detail": " ".join(e.messages)}
+        usuario.password = make_password(nueva_clave.strip())
+
+    usuario.save()
+    return 200, usuario
+
+
+@router.post(
+    "/usuarios/{trabajador_id}/baja",
+    response={200: list[AdeudoOut], 400: ErrorOut},
+)
+def dar_baja_trabajador(request, trabajador_id: int):
+    """Desactiva al trabajador y convierte sus resguardos no devueltos en adeudos."""
+    solo_admin(request)
+    try:
+        adeudos = services.procesar_baja_trabajador(
+            trabajador_id=trabajador_id,
+            almacenista=request.auth,
+        )
+        return 200, adeudos
+    except DjangoValidationError as e:
+        return 400, {"detail": e.message}
+
+
+@router.post("/usuarios/{usuario_id}/reactivar", response=UsuarioAdminOut)
+def reactivar_usuario_oficina(request, usuario_id: int):
+    """Reactiva un trabajador previamente dado de baja."""
+    solo_admin(request)
+    usuario = get_object_or_404(Usuario, id=usuario_id)
+    usuario.is_active = True
+    usuario.save()
+    return usuario
+
+
+# ==========================================
+#   Catálogo de Insumos y Kits
+# ==========================================
 
 
 @router.get("/insumos", response=list[InsumoOut])
-def listar_insumos(request, solo_activos: bool = True, categoria: str | None = None):
-    """Lista todos los insumos y herramientas, con opción de filtrar por activos y categoría."""
+def listar_insumos_oficina(
+    request, solo_activos: bool = True, categoria: str | None = None
+):
+    """Lista todos los insumos y herramientas para gestión administrativa."""
+    solo_admin(request)
     qs = (
         Insumo.objects.select_related("stock_consumible")
         .prefetch_related("items_unicos")
@@ -82,7 +230,7 @@ def listar_insumos(request, solo_activos: bool = True, categoria: str | None = N
 @router.post("/insumos", response={201: InsumoOut, 400: ErrorOut})
 @transaction.atomic
 def crear_insumo(request, payload: InsumoIn):
-    """Crea un nuevo insumo o herramienta en el catálogo de oficina."""
+    """Crea un nuevo insumo o herramienta en el catálogo."""
     solo_admin(request)
     insumo = Insumo.objects.create(creado_por=request.auth, **payload.dict())
     # Si es consumible, inicializamos su registro de stock en 0 automáticamente
@@ -95,7 +243,7 @@ def crear_insumo(request, payload: InsumoIn):
 
 @router.put("/insumos/{insumo_id}", response=InsumoOut)
 def actualizar_insumo(request, insumo_id: int, payload: InsumoIn):
-    """Actualiza los datos de un insumo o herramienta en el catálogo de oficina."""
+    """Actualiza los datos de un insumo o herramienta."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=insumo_id)
     for attr, value in payload.dict().items():
@@ -127,14 +275,10 @@ def reactivar_insumo(request, insumo_id: int):
     return insumo
 
 
-# ==============================================================================
-# 2. CRUD DE KITS
-# ==============================================================================
-
-
 @router.get("/kits", response=list[KitOut])
-def listar_kits(request):
-    """Lista todos los kits activos, con sus insumos y cantidades correspondientes."""
+def listar_kits_oficina(request):
+    """Lista todos los kits activos para administración."""
+    solo_admin(request)
     return (
         Kit.objects.filter(activo=True)
         .prefetch_related("items__insumo")
@@ -145,7 +289,7 @@ def listar_kits(request):
 @router.post("/kits", response={201: KitOut})
 @transaction.atomic
 def crear_kit(request, payload: KitIn):
-    """Crea un nuevo kit predefinido en el catálogo de oficina."""
+    """Crea un nuevo kit predefinido."""
     solo_admin(request)
     kit = Kit.objects.create(
         creado_por=request.auth,
@@ -171,8 +315,6 @@ def actualizar_kit(request, kit_id: int, payload: KitIn):
     kit.activo = payload.activo
     kit.modificado_por = request.auth
     kit.save()
-
-    # Reemplazamos el detalle del kit con la nueva lista
     kit.items.all().delete()
     for item in payload.items:
         DetalleKit.objects.create(
@@ -183,23 +325,24 @@ def actualizar_kit(request, kit_id: int, payload: KitIn):
 
 @router.delete("/kits/{kit_id}", response={204: None})
 def eliminar_kit(request, kit_id: int):
-    """Elimina físicamente un Kit (los movimientos históricos ya desglosaron sus insumos)."""
+    """Elimina físicamente un Kit."""
     solo_admin(request)
     kit = get_object_or_404(Kit, id=kit_id)
     kit.delete()
     return 204, None
 
 
-# ==============================================================================
-# 3. ALTA DE INVENTARIO (ÍTEMS CON SERIE Y ENTRADA DE CONSUMIBLES)
-# ==============================================================================
+# ==========================================
+#  Inventario Físico, Órdenes y Adeudos
+# ==========================================
 
 
 @router.get("/items-unicos", response=list[ItemUnicoOut])
 def listar_items_unicos(
     request, insumo_id: int | None = None, estatus: str | None = None
 ):
-    """Lista todos los items únicos, con opción de filtrar por insumo y estatus."""
+    """Lista todas las herramientas seriadas."""
+    solo_admin(request)
     qs = ItemUnico.objects.select_related("insumo").all()
     if insumo_id:
         qs = qs.filter(insumo_id=insumo_id)
@@ -210,7 +353,7 @@ def listar_items_unicos(
 
 @router.post("/items-unicos", response={201: ItemUnicoOut, 400: ErrorOut})
 def registrar_item_unico(request, payload: ItemUnicoIn):
-    """Registra un nuevo item único (herramienta o insumo con número de serie)."""
+    """Registra una nueva herramienta con número de serie."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=payload.insumo_id)
     if insumo.tipo_control != Insumo.TipoControl.SERIE:
@@ -241,6 +384,7 @@ def actualizar_item_unico(request, item_id: int, payload: ItemUnicoUpdateIn):
 @router.get("/stocks-consumibles", response=list[StockConsumibleOut])
 def listar_stocks_consumibles(request, solo_con_existencia: bool = True):
     """Lista existencias por volumen (consumibles/EPP)."""
+    solo_admin(request)
     qs = StockConsumible.objects.select_related("insumo").filter(insumo__activo=True)
     if solo_con_existencia:
         qs = qs.filter(cantidad_disponible__gt=0)
@@ -250,7 +394,7 @@ def listar_stocks_consumibles(request, solo_con_existencia: bool = True):
 @router.post("/consumibles/entrada", response={200: InsumoOut, 400: ErrorOut})
 @transaction.atomic
 def registrar_entrada_consumible(request, payload: EntradaConsumibleIn):
-    """Registra la entrada de consumibles al almacén, actualizando el stock disponible."""
+    """Registra la entrada de consumibles al almacén."""
     solo_admin(request)
     insumo = get_object_or_404(Insumo, id=payload.insumo_id)
     if insumo.tipo_control != Insumo.TipoControl.CANTIDAD:
@@ -271,14 +415,64 @@ def registrar_entrada_consumible(request, payload: EntradaConsumibleIn):
     return 200, insumo
 
 
-# ==============================================================================
-# 4. GESTIÓN DE ADEUDOS (SALDAR DEUDAS EN OFICINA)
-# ==============================================================================
+@router.get("/ordenes", response=list[OrdenOficinaOut])
+def listar_todas_ordenes(
+    request, estatus: str | None = None, tipo_movimiento: str | None = None
+):
+    """Bandeja de solicitudes e historial de órdenes para Oficina."""
+    solo_admin(request)
+    qs = (
+        OrdenMovimiento.objects.select_related(
+            "creado_por", "trabajador_origen", "trabajador_destino", "almacenista"
+        )
+        .prefetch_related("detalles__insumo", "detalles__item_unico")
+        .all()
+    )
+    if estatus:
+        qs = qs.filter(estatus=estatus)
+    if tipo_movimiento:
+        qs = qs.filter(tipo_movimiento=tipo_movimiento)
+    return qs.order_by("-fecha_creacion")
+
+
+@router.post(
+    "/ordenes/{orden_id}/aprobar", response={200: OrdenOficinaOut, 400: ErrorOut}
+)
+def aprobar_orden_oficina(request, orden_id: int):
+    """Oficina aprueba una solicitud creada por un trabajador."""
+    solo_admin(request)
+    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
+    if orden.estatus != OrdenMovimiento.EstatusOrden.PENDIENTE:
+        return 400, {"detail": "Solo se pueden aprobar órdenes en estado Pendiente."}
+
+    orden.estatus = OrdenMovimiento.EstatusOrden.APROBADA
+    orden.modificado_por = request.auth
+    orden.save()
+    return 200, orden
+
+
+@router.post(
+    "/ordenes/{orden_id}/rechazar", response={200: OrdenOficinaOut, 400: ErrorOut}
+)
+def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
+    """Rechaza una solicitud pendiente dejando constancia del motivo."""
+    solo_admin(request)
+    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
+    if orden.estatus != OrdenMovimiento.EstatusOrden.PENDIENTE:
+        return 400, {"detail": "Solo se pueden rechazar órdenes en estado Pendiente."}
+
+    orden.estatus = OrdenMovimiento.EstatusOrden.RECHAZADA
+    orden.motivo = (
+        f"{orden.motivo} | Rechazada por oficina: {payload.motivo_rechazo}".strip(" |")
+    )
+    orden.modificado_por = request.auth
+    orden.save()
+    return 200, orden
 
 
 @router.get("/adeudos", response=list[AdeudoOut])
 def listar_todos_adeudos(request, solo_pendientes: bool = True):
-    """Lista todos los adeudos de trabajadores, con opción de filtrar solo los pendientes."""
+    """Lista todos los adeudos de trabajadores."""
     solo_admin(request)
     qs = AdeudoTrabajador.objects.select_related(
         "trabajador", "insumo", "item_unico"
@@ -303,10 +497,36 @@ def saldar_adeudo(request, adeudo_id: int, payload: SaldarAdeudoIn):
     return adeudo
 
 
-# ==============================================================================
-# 5. REPORTES EXPORTABLES A EXCEL (.XLSX)
-# ==============================================================================
+# ==========================================
+#  Historial y Reportes Excel
+# ==========================================
 
+
+@router.get("/historial", response=list[HistorialLogOut])
+def consultar_historial_movimientos(
+    request,
+    trabajador_id: int | None = None,
+    insumo_id: int | None = None,
+    tipo_accion: str | None = None,
+):
+    """Consulta la bitácora inmutable del sistema."""
+    solo_admin(request)
+    qs = HistorialMovimientoLog.objects.select_related(
+        "almacenista", "usuario_origen", "usuario_destino", "insumo", "item_unico"
+    ).all()
+
+    if trabajador_id:
+        qs = qs.filter(
+            Q(usuario_origen_id=trabajador_id) | Q(usuario_destino_id=trabajador_id)
+        )
+    if insumo_id:
+        qs = qs.filter(insumo_id=insumo_id)
+    if tipo_accion:
+        qs = qs.filter(tipo_accion=tipo_accion)
+    return qs[:500]
+
+
+# Estilos para el archivo Excel
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 HEADER_FILL = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
 HEADER_ALIGN = Alignment(horizontal="center", vertical="center")
@@ -340,6 +560,7 @@ def _registrar_ancho(
 
 
 def _llenar_hoja_historial(ws, trabajador_id: int | None) -> tuple[str, list[int]]:
+    """Llena la hoja de Excel con el historial de movimientos y acciones del sistema."""
     ws.title = "Bitácora de Auditoría"
     ws.freeze_panes = "A2"
 
@@ -418,6 +639,7 @@ def _llenar_hoja_historial(ws, trabajador_id: int | None) -> tuple[str, list[int
 
 
 def _llenar_hoja_resguardos(ws, trabajador_id: int | None) -> tuple[str, list[int]]:
+    """Llena la hoja de Excel con los resguardos activos de los trabajadores."""
     ws.title = "Resguardos Activos"
     ws.freeze_panes = "A2"
 
@@ -484,6 +706,7 @@ def _llenar_hoja_resguardos(ws, trabajador_id: int | None) -> tuple[str, list[in
 
 
 def _llenar_hoja_inventario(ws) -> tuple[str, list[int]]:
+    """Llena la hoja de Excel con el inventario global de insumos y herramientas."""
     ws.title = "Inventario Global"
     ws.freeze_panes = "A2"
 
@@ -571,15 +794,10 @@ def _llenar_hoja_inventario(ws) -> tuple[str, list[int]]:
 def exportar_reporte_excel(
     request, tipo: str = "inventario", trabajador_id: int | None = None
 ):
-    """Genera y descarga un archivo Excel (.xlsx) optimizado en memoria.
-    Parámetros:
-    - tipo='inventario' -> Estado general del almacén (seriadas + consumibles)
-    - tipo='resguardos' -> Qué tiene cada trabajador (opcional: filtrar por trabajador_id)
-    - tipo='historial'  -> Bitácora inmutable de movimientos
-    """
+    """Genera y descarga un archivo Excel (.xlsx)."""
     solo_admin(request)
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet()  # En write_only=True no existe wb.active por defecto
+    ws = wb.create_sheet()
 
     if tipo == "historial":
         nombre_archivo, anchos = _llenar_hoja_historial(ws, trabajador_id)
@@ -588,7 +806,6 @@ def exportar_reporte_excel(
     else:
         nombre_archivo, anchos = _llenar_hoja_inventario(ws)
 
-    # Aplicar anchos calculados y filtros
     for idx, ancho in enumerate(anchos, start=1):
         ws.column_dimensions[get_column_letter(idx)].width = min(ancho + 5, 60)
 
@@ -604,196 +821,3 @@ def exportar_reporte_excel(
     )
     response["Content-Disposition"] = f'attachment; filename="{nombre_archivo}"'
     return response
-
-
-# ==============================================================================
-# 6. GESTIÓN DE USUARIOS Y ROLES (DIRECTORIO, ALTA, EDICIÓN Y REACTIVACIÓN)
-# ==============================================================================
-
-
-@router.get("/usuarios", response=list[UsuarioAdminOut])
-def listar_usuarios_oficina(
-    request,
-    rol: str | None = None,
-    solo_activos: bool | None = None,
-    buscar: str | None = None,
-):
-    """Directorio completo de personal para la tabla administrativa."""
-    solo_admin(request)
-    qs = Usuario.objects.filter(is_superuser=False)
-    if solo_activos is not None:
-        qs = qs.filter(is_active=solo_activos)
-    if rol:
-        qs = qs.filter(rol=rol)
-    if buscar:
-        qs = qs.filter(
-            Q(username__icontains=buscar)
-            | Q(first_name__icontains=buscar)
-            | Q(last_name__icontains=buscar)
-            | Q(numero_empleado__icontains=buscar)
-        )
-    return qs.order_by("-is_active", "first_name", "username")
-
-
-@router.post("/usuarios", response={201: UsuarioAdminOut, 400: ErrorOut})
-def crear_usuario_oficina(request, payload: UsuarioCreateIn):
-    """Da de alta un nuevo trabajador, almacenista o administrador respetando reglas de Django."""
-    solo_admin(request)
-    username_limpio = payload.username.strip().lower()
-
-    # 1. Validar formato del username según reglas nativas de Django
-    validador_user = UnicodeUsernameValidator()
-    try:
-        validador_user(username_limpio)
-    except DjangoValidationError as e:
-        return 400, {"detail": f"Nombre de usuario inválido: {', '.join(e.messages)}"}
-
-    if Usuario.objects.filter(username__iexact=username_limpio).exists():
-        return 400, {
-            "detail": f"El nombre de usuario '{username_limpio}' ya está en uso."
-        }
-
-    if (
-        payload.numero_empleado
-        and Usuario.objects.filter(numero_empleado=payload.numero_empleado).exists()
-    ):
-        return 400, {
-            "detail": f"El número de empleado '{payload.numero_empleado}' ya existe."
-        }
-
-    # 2. Instanciar usuario temporal para validar contraseña contra sus propios atributos
-    usuario = Usuario(
-        username=username_limpio,
-        first_name=payload.first_name.strip(),
-        last_name=payload.last_name.strip(),
-        email=payload.email.strip(),
-        rol=payload.rol,
-        telefono=payload.telefono,
-        numero_empleado=payload.numero_empleado or None,
-        is_active=True,
-    )
-
-    try:
-        validate_password(payload.password, user=usuario)
-    except DjangoValidationError as e:
-        return 400, {"detail": " ".join(e.messages)}
-
-    usuario.password = make_password(payload.password)
-    usuario.save()
-    return 201, usuario
-
-
-@router.patch("/usuarios/{usuario_id}", response={200: UsuarioAdminOut, 400: ErrorOut})
-def actualizar_usuario_oficina(request, usuario_id: int, payload: UsuarioUpdateIn):
-    """Edita datos, cambia rol o restablece la contraseña validando seguridad."""
-    solo_admin(request)
-    usuario = get_object_or_404(Usuario, id=usuario_id)
-    datos = payload.dict(exclude_unset=True)
-
-    nuevo_num = datos.get("numero_empleado")
-    if (
-        nuevo_num
-        and Usuario.objects.filter(numero_empleado=nuevo_num)
-        .exclude(id=usuario_id)
-        .exists()
-    ):
-        return 400, {
-            "detail": f"El número de empleado '{nuevo_num}' pertenece a otro usuario."
-        }
-
-    nueva_clave = datos.pop("password", None)
-    for attr, value in datos.items():
-        setattr(usuario, attr, value)
-
-    if nueva_clave and nueva_clave.strip():
-        try:
-            validate_password(nueva_clave.strip(), user=usuario)
-        except DjangoValidationError as e:
-            return 400, {"detail": " ".join(e.messages)}
-        usuario.password = make_password(nueva_clave.strip())
-
-    usuario.save()
-    return 200, usuario
-
-
-@router.post("/usuarios/{usuario_id}/reactivar", response=UsuarioAdminOut)
-def reactivar_usuario_oficina(request, usuario_id: int):
-    """Reactiva un trabajador previamente dado de baja."""
-    solo_admin(request)
-    usuario = get_object_or_404(Usuario, id=usuario_id)
-    usuario.is_active = True
-    usuario.save()
-    return usuario
-
-
-# ==============================================================================
-# 7. BANDEJA DE ÓRDENES E INCIDENCIAS (MONITOREO Y RECHAZO)
-# ==============================================================================
-
-
-@router.get("/ordenes", response=list[OrdenOficinaOut])
-def listar_todas_ordenes(
-    request, estatus: str | None = None, tipo_movimiento: str | None = None
-):
-    """Bandeja de solicitudes e historial de órdenes para Oficina."""
-    solo_admin(request)
-    qs = (
-        OrdenMovimiento.objects.select_related(
-            "trabajador_origen", "trabajador_destino", "almacenista"
-        )
-        .prefetch_related("detalles__insumo", "detalles__item_unico")
-        .all()
-    )
-    if estatus:
-        qs = qs.filter(estatus=estatus)
-    if tipo_movimiento:
-        qs = qs.filter(tipo_movimiento=tipo_movimiento)
-    return qs.order_by("-fecha_creacion")
-
-
-@router.post(
-    "/ordenes/{orden_id}/rechazar", response={200: OrdenOficinaOut, 400: ErrorOut}
-)
-def rechazar_orden_oficina(request, orden_id: int, payload: RechazarOrdenIn):
-    """Rechaza una solicitud pendiente dejando constancia del motivo."""
-    solo_admin(request)
-    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
-    if orden.estatus != OrdenMovimiento.EstatusOrden.PENDIENTE:
-        return 400, {"detail": "Solo se pueden rechazar órdenes en estado Pendiente."}
-
-    orden.estatus = OrdenMovimiento.EstatusOrden.RECHAZADA
-    orden.motivo = (
-        f"{orden.motivo} | Rechazada por oficina: {payload.motivo_rechazo}".strip(" |")
-    )
-    orden.modificado_por = request.auth
-    orden.save()
-    return 200, orden
-
-
-# ==============================================================================
-# 8. BITÁCORA INMUTABLE DE AUDITORÍA (HISTORIAL DE MOVIMIENTOS)
-# ==============================================================================
-
-
-@router.get("/historial", response=list[HistorialLogOut])
-def consultar_historial_movimientos(
-    request,
-    trabajador_id: int | None = None,
-    insumo_id: int | None = None,
-    tipo_accion: str | None = None,
-):
-    """Consulta la caja negra del sistema con filtros por empleado, insumo o acción."""
-    solo_admin(request)
-    qs = HistorialMovimientoLog.objects.select_related(
-        "almacenista", "usuario_origen", "usuario_destino", "insumo", "item_unico"
-    ).all()
-
-    if trabajador_id:
-        qs = qs.filter(
-            Q(usuario_origen_id=trabajador_id) | Q(usuario_destino_id=trabajador_id)
-        )
-    if insumo_id:
-        qs = qs.filter(insumo_id=insumo_id)
-    if tipo_accion:
-        qs = qs.filter(tipo_accion=tipo_accion)
-    return qs[:500]

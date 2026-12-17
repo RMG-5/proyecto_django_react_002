@@ -31,7 +31,6 @@ from .schemas import (
     ItemUnicoOut,
     KitOut,
     OrdenOficinaOut,
-    OrdenOut,
     ReportarPerdidaIn,
     ReportarRoturaIn,
     ResguardoOut,
@@ -52,8 +51,13 @@ api = NinjaExtraAPI(
 # Registra automáticamente: /api/token/pair (login), /api/token/refresh y /api/token/verify
 api.register_controllers(NinjaJWTDefaultController)
 
-# Registra el router de oficina (órdenes, usuarios, resguardos, adeudos, etc.)
+# Registra el router de oficina
 api.add_router("/oficina", oficina_router)
+
+
+# ==========================================
+# Configuración, Perfil y Catálogos Operativos
+# ==========================================
 
 
 def verificar_rol(usuario: Usuario, roles_permitidos: list[str]):
@@ -62,20 +66,17 @@ def verificar_rol(usuario: Usuario, roles_permitidos: list[str]):
         raise HttpError(403, "No tienes permisos para realizar esta acción.")
 
 
-# ==========================================
-# 1. USUARIOS Y PERFIL
-# ==========================================
-
-
-@api.get("/me", response=UsuarioOut, tags=["Usuarios"])
+@api.get("/me", response=UsuarioOut, tags=["Operación - General"])
 def obtener_perfil_actual(request):
     """Devuelve datos del usuario logueado, su rol y si tiene adeudos."""
     return request.auth
 
 
-@api.get("/usuarios", response=list[UsuarioOut], tags=["Usuarios"])
-def listar_usuarios(request, rol: str | None = None, solo_activos: bool = True):
-    """Lista usuarios excluyendo superusuarios técnicos de Django."""
+@api.get("/usuarios", response=list[UsuarioOut], tags=["Operación - General"])
+def listar_usuarios_operativos(
+    request, rol: str | None = None, solo_activos: bool = True
+):
+    """Listado ligero de usuarios para selectores de almacén (entregas/traspasos)."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
     qs = Usuario.objects.filter(is_superuser=False)
     if solo_activos:
@@ -85,42 +86,32 @@ def listar_usuarios(request, rol: str | None = None, solo_activos: bool = True):
     return qs.order_by("first_name", "username")
 
 
-@api.post(
-    "/usuarios/{trabajador_id}/baja",
-    response={200: list[AdeudoOut], 400: ErrorOut},
-    tags=["Usuarios"],
-)
-def dar_baja_trabajador(request, trabajador_id: int):
-    """Desactiva al trabajador y convierte sus resguardos no devueltos en adeudos."""
-    verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR])
-    try:
-        adeudos = services.procesar_baja_trabajador(
-            trabajador_id=trabajador_id,
-            almacenista=request.auth,
-        )
-        return 200, adeudos
-    except ValidationError as e:
-        return 400, {"detail": e.message}
+@api.get("/catalogo/insumos", response=list[InsumoOut], tags=["Operación - Catálogos"])
+def listar_insumos_activos(request):
+    """Lista los insumos activos del catálogo para solicitudes/movimientos."""
+    return (
+        Insumo.objects.filter(activo=True)
+        .select_related("stock_consumible")
+        .prefetch_related("items_unicos")
+        .order_by("nombre")
+    )
 
 
-# ==========================================
-# 2. CATÁLOGOS PARA SELECTORES (PC Y MÓVIL)
-# ==========================================
-
-
-@api.get("/catalogo/insumos", response=list[InsumoOut], tags=["Catálogos"])
-def listar_insumos(request):
-    """Lista los insumos activos del catálogo."""
-    return Insumo.objects.filter(activo=True).order_by("nombre")
-
-
-@api.get("/catalogo/kits", response=list[KitOut], tags=["Catálogos"])
-def listar_kits(request):
+@api.get("/catalogo/kits", response=list[KitOut], tags=["Operación - Catálogos"])
+def listar_kits_activos(request):
     """Lista los kits predefinidos activos."""
-    return Kit.objects.filter(activo=True).order_by("nombre")
+    return (
+        Kit.objects.filter(activo=True)
+        .prefetch_related("items__insumo")
+        .order_by("nombre")
+    )
 
 
-@api.get("/catalogo/items-disponibles", response=list[ItemUnicoOut], tags=["Catálogos"])
+@api.get(
+    "/catalogo/items-disponibles",
+    response=list[ItemUnicoOut],
+    tags=["Operación - Catálogos"],
+)
 def listar_items_disponibles(request, insumo_id: int | None = None):
     """Lista las herramientas seriadas disponibles en almacén para asignar."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
@@ -133,11 +124,15 @@ def listar_items_disponibles(request, insumo_id: int | None = None):
 
 
 # ==========================================
-# 3. GESTIÓN DE ÓRDENES (OFICINA Y CAMPO)
+#  Órdenes, Evidencias y Tokens
 # ==========================================
 
 
-@api.post("/ordenes", response={201: OrdenOficinaOut, 400: ErrorOut}, tags=["Órdenes"])
+@api.post(
+    "/ordenes",
+    response={201: OrdenOficinaOut, 400: ErrorOut},
+    tags=["Operación - Órdenes"],
+)
 def crear_orden(request, payload: CrearOrdenIn):
     """Crea una orden de Entrega, Devolución, Traspaso o Reemplazo."""
     usuario = request.auth
@@ -175,7 +170,9 @@ def crear_orden(request, payload: CrearOrdenIn):
 
 
 @api.get(
-    "/ordenes/pendientes-almacen", response=list[OrdenOficinaOut], tags=["Órdenes"]
+    "/ordenes/pendientes-almacen",
+    response=list[OrdenOficinaOut],
+    tags=["Operación - Órdenes"],
 )
 def listar_ordenes_almacen(request):
     """Dashboard del Almacenista: órdenes aprobadas listas para despachar/recibir."""
@@ -195,27 +192,9 @@ def listar_ordenes_almacen(request):
 
 
 @api.post(
-    "/ordenes/{orden_id}/aprobar",
-    response={200: OrdenOut, 400: ErrorOut},
-    tags=["Órdenes"],
-)
-def aprobar_orden(request, orden_id: int):
-    """Oficina aprueba una solicitud creada por un trabajador."""
-    verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR])
-    orden = get_object_or_404(OrdenMovimiento, id=orden_id)
-    if orden.estatus != OrdenMovimiento.EstatusOrden.PENDIENTE:
-        return 400, {"detail": "Solo se pueden aprobar órdenes en estado Pendiente."}
-
-    orden.estatus = OrdenMovimiento.EstatusOrden.APROBADA
-    orden.modificado_por = request.auth
-    orden.save()
-    return 200, orden
-
-
-@api.post(
     "/ordenes/{orden_id}/cancelar",
     response={200: OrdenOficinaOut, 400: ErrorOut},
-    tags=["Órdenes"],
+    tags=["Operación - Órdenes"],
 )
 def cancelar_orden(request, orden_id: int, payload: CancelarOrdenIn = None):
     """Cancela una orden según los permisos de quien la originó."""
@@ -231,19 +210,17 @@ def cancelar_orden(request, orden_id: int, payload: CancelarOrdenIn = None):
         return 400, {"detail": e.message}
 
 
-@api.get("/mis-ordenes", response=list[OrdenOficinaOut], tags=["Órdenes"])
+@api.get("/mis-ordenes", response=list[OrdenOficinaOut], tags=["Operación - Órdenes"])
 def listar_mis_ordenes(request, solo_activas: bool = True):
-    """
-    Devuelve las órdenes donde el trabajador logueado participa como origen o destino.
-    Permite mostrar tanto el semáforo de solicitudes (PENDIENTE/RECHAZADA)
-    como las órdenes listas para firmar con QR/PIN (APROBADA).
-    """
+    """Órdenes donde el trabajador logueado participa como origen o destino."""
     usuario = request.auth
     qs = (
         OrdenMovimiento.objects.filter(
             Q(trabajador_origen=usuario) | Q(trabajador_destino=usuario)
         )
-        .select_related("trabajador_origen", "trabajador_destino", "almacenista")
+        .select_related(
+            "creado_por", "trabajador_origen", "trabajador_destino", "almacenista"
+        )
         .prefetch_related("detalles__insumo", "detalles__item_unico")
     )
 
@@ -261,7 +238,7 @@ def listar_mis_ordenes(request, solo_activas: bool = True):
 @api.post(
     "/ordenes/{orden_id}/evidencia",
     response={200: OrdenOficinaOut, 400: ErrorOut},
-    tags=["Órdenes"],
+    tags=["Operación - Órdenes"],
 )
 def subir_evidencia_orden(
     request,
@@ -282,7 +259,6 @@ def subir_evidencia_orden(
     if not es_participante and not es_staff:
         raise HttpError(403, "No tienes permisos para subir evidencia a esta orden.")
 
-    # Validar tipo de archivo básico
     if not foto.content_type or not foto.content_type.startswith("image/"):
         return 400, {
             "detail": "El archivo debe ser una imagen válida (JPG, PNG, WEBP)."
@@ -294,15 +270,10 @@ def subir_evidencia_orden(
     return 200, orden
 
 
-# ==========================================
-# 4. TOKENS Y FIRMA DE RECIBIDO (CELULAR)
-# ==========================================
-
-
 @api.post(
     "/ordenes/{orden_id}/generar-token",
     response={200: TokenGeneradoOut, 400: ErrorOut},
-    tags=["Tokens"],
+    tags=["Operación - Tokens"],
 )
 def generar_token(request, orden_id: int):
     """El trabajador genera su PIN temporal de 6 dígitos en su celular."""
@@ -342,7 +313,7 @@ def generar_token(request, orden_id: int):
 @api.post(
     "/ordenes/{orden_id}/validar-token",
     response={200: OrdenOficinaOut, 400: ErrorOut},
-    tags=["Tokens"],
+    tags=["Operación - Tokens"],
 )
 def validar_token(request, orden_id: int, payload: ValidarTokenIn):
     """El almacenista captura el PIN dictado/escaneado para cerrar el movimiento."""
@@ -361,11 +332,11 @@ def validar_token(request, orden_id: int, payload: ValidarTokenIn):
 
 
 # ==========================================
-# 5. RESGUARDOS, ADEUDOS Y BAJAS DE HERRAMIENTA
+#  Resguardos e Incidencias
 # ==========================================
 
 
-@api.get("/mi-resguardo", response=list[ResguardoOut], tags=["Trabajador"])
+@api.get("/mi-resguardo", response=list[ResguardoOut], tags=["Operación - Resguardos"])
 def obtener_mi_resguardo(request):
     """Pantalla principal del Trabajador: lista de herramientas bajo su responsabilidad."""
     return (
@@ -375,12 +346,12 @@ def obtener_mi_resguardo(request):
     )
 
 
-@api.get("/mis-adeudos", response=list[AdeudoOut], tags=["Trabajador"])
+@api.get("/mis-adeudos", response=list[AdeudoOut], tags=["Operación - Resguardos"])
 def obtener_mis_adeudos(request):
     """Lista los adeudos pendientes o históricos del trabajador."""
     return (
         AdeudoTrabajador.objects.filter(trabajador=request.auth)
-        .select_related("insumo", "item_unico")
+        .select_related("trabajador", "insumo", "item_unico")
         .order_by("-fecha_incidente")
     )
 
@@ -388,10 +359,10 @@ def obtener_mis_adeudos(request):
 @api.get(
     "/trabajadores/{trabajador_id}/resguardo",
     response=list[ResguardoOut],
-    tags=["Almacén"],
+    tags=["Operación - Resguardos"],
 )
 def obtener_resguardo_trabajador(request, trabajador_id: int):
-    """Permite al almacenista/admin ver qué tiene un trabajador (útil para traspasos o devoluciones)."""
+    """Permite al almacenista/admin ver qué tiene un trabajador."""
     verificar_rol(request.auth, [Usuario.Rol.ADMINISTRADOR, Usuario.Rol.ALMACENISTA])
     return (
         ResguardoActual.objects.filter(trabajador_id=trabajador_id, activo=True)
@@ -403,7 +374,7 @@ def obtener_resguardo_trabajador(request, trabajador_id: int):
 @api.post(
     "/adeudos/reportar-perdida",
     response={201: AdeudoOut, 400: ErrorOut},
-    tags=["Bajas y Adeudos"],
+    tags=["Operación - Incidencias"],
 )
 def reportar_perdida(request, payload: ReportarPerdidaIn):
     """Registra la pérdida de una herramienta y activa la alerta roja de adeudo."""
@@ -429,7 +400,7 @@ def reportar_perdida(request, payload: ReportarPerdidaIn):
 @api.post(
     "/bajas/reportar-rotura",
     response={200: dict, 400: ErrorOut},
-    tags=["Bajas y Adeudos"],
+    tags=["Operación - Incidencias"],
 )
 def reportar_rotura(request, payload: ReportarRoturaIn):
     """Da de baja una herramienta por deterioro/rotura y libera el resguardo del trabajador."""
