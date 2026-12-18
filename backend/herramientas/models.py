@@ -41,8 +41,6 @@ class Usuario(AbstractUser):
     numero_empleado = models.CharField(
         max_length=50,
         unique=True,
-        blank=True,
-        null=True,
         verbose_name="Número de Empleado",
     )
     is_active = models.BooleanField(

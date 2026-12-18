@@ -3,13 +3,14 @@ import { Wrench, Lock, User, Eye, EyeOff } from "lucide-react";
 import api from "../api/axios";
 import { useAuthStore } from "../store/authStore";
 import type { Usuario } from "../store/authStore";
+import { Toast, type ToastData } from "../components/Toast";
 
 export function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [verPassword, setVerPassword] = useState(false);
   const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState("");
+  const [toast, setToast] = useState<ToastData | null>(null);
 
   const { setTokens, setUsuario } = useAuthStore();
 
@@ -18,10 +19,9 @@ export function Login() {
     if (!username.trim() || !password) return;
 
     setCargando(true);
-    setError("");
+    setToast(null);
 
     try {
-      // 1. NinjaJWTDefaultController expone /token/pair para iniciar sesión
       const { data: tokenData } = await api.post("/token/pair", {
         username: username.trim(),
         password,
@@ -29,16 +29,17 @@ export function Login() {
 
       setTokens(tokenData.access, tokenData.refresh);
 
-      // 2. Obtener perfil del usuario autenticado
       const { data: userData } = await api.get<Usuario>("/me");
       setUsuario(userData);
     } catch (err: any) {
       const detalle = err.response?.data?.detail;
-      setError(
-        typeof detalle === "string"
-          ? detalle
-          : "Usuario o contraseña incorrectos. Verifica tus datos.",
-      );
+      setToast({
+        tipo: "error",
+        mensaje:
+          typeof detalle === "string"
+            ? detalle
+            : "Usuario o contraseña incorrectos. Verifica tus datos.",
+      });
     } finally {
       setCargando(false);
     }
@@ -46,6 +47,8 @@ export function Login() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4">
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col items-center text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-md">
@@ -59,12 +62,6 @@ export function Login() {
           </p>
         </div>
 
-        {error && (
-          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-xs font-medium text-red-600">
-            {error}
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -75,7 +72,7 @@ export function Login() {
               <input
                 type="text"
                 required
-                autoComplete="current-password"
+                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Nombre de usuario"
@@ -102,14 +99,9 @@ export function Login() {
               <button
                 type="button"
                 onClick={() => setVerPassword(!verPassword)}
-                className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
-                title={verPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
               >
-                {verPassword ? (
-                  <EyeOff className="h-5 w-5" />
-                ) : (
-                  <Eye className="h-5 w-5" />
-                )}
+                {verPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
             </div>
           </div>

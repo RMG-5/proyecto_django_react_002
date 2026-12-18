@@ -123,7 +123,7 @@ def crear_usuario_oficina(request, payload: UsuarioCreateIn):
         last_name=payload.last_name.strip(),
         email=payload.email.strip(),
         rol=payload.rol,
-        telefono=payload.telefono,
+        telefono=payload.telefono.replace("-", ""),
         numero_empleado=payload.numero_empleado or None,
         is_active=True,
     )

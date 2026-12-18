@@ -8,24 +8,19 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  Camera,
-  X,
   RefreshCw,
+  Wrench,
 } from "lucide-react";
 import api from "../api/axios";
 import { useAuthStore } from "../store/authStore";
 import type { Usuario } from "../store/authStore";
 import { TokenModal } from "../components/TokenModal";
-
-interface Resguardo {
-  id: number;
-  insumo_nombre: string;
-  categoria: string;
-  numero_serie: string | null;
-  cantidad: number;
-  valor_unitario: string | number;
-  fecha_entrega: string;
-}
+import {
+  ModalSolicitudTrabajador,
+  type ResguardoItem,
+} from "../components/ModalSolicitudTrabajador";
+import { ConfirmModal } from "../components/ConfirmModal";
+import { Toast, type ToastData } from "../components/Toast";
 
 interface DetalleOrden {
   id: number;
@@ -40,53 +35,39 @@ interface OrdenMovil {
   estatus: "PENDIENTE" | "APROBADA" | "COMPLETADA" | "RECHAZADA" | "CANCELADA";
   motivo: string;
   fecha_creacion: string;
-  detalles: DetalleOrden[];
-}
-
-interface InsumoCatalogo {
-  id: number;
-  nombre: string;
-  categoria: string;
+  detalles?: DetalleOrden[];
 }
 
 export function VistaTrabajador() {
   const { usuario, accessToken, setUsuario } = useAuthStore();
 
-  const [resguardos, setResguardos] = useState<Resguardo[]>([]);
+  const [resguardos, setResguardos] = useState<ResguardoItem[]>([]);
   const [ordenes, setOrdenes] = useState<OrdenMovil[]>([]);
-  const [catalogo, setCatalogo] = useState<InsumoCatalogo[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [toast, setToast] = useState<ToastData | null>(null);
 
-  // Modal de Firma QR / PIN
+  // Modales
   const [ordenIdFirma, setOrdenIdFirma] = useState<number | null>(null);
-
-  // Modal de Nueva Solicitud / Reporte
   const [modalSolicitud, setModalSolicitud] = useState(false);
-  const [tipoTramite, setTipoTramite] = useState<
-    "ENTREGA" | "REEMPLAZO_ROTURA" | "DEVOLUCION"
-  >("ENTREGA");
-  const [insumoSeleccionado, setInsumoSeleccionado] = useState<string>("");
-  const [cantidad, setCantidad] = useState<number>(1);
-  const [motivo, setMotivo] = useState("");
-  const [fotoEvidencia, setFotoEvidencia] = useState<File | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [errorForm, setErrorForm] = useState("");
+  const [solicitudACancelar, setSolicitudACancelar] = useState<number | null>(
+    null,
+  );
+  const [cancelando, setCancelando] = useState(false);
 
-  // Carga sincronizada de perfil, resguardos y órdenes
   const cargarDatos = useCallback(async () => {
     if (!accessToken) return;
     setCargando(true);
     try {
       const [perfilRes, resguardosRes, ordenesRes] = await Promise.all([
         api.get<Usuario>("/me"),
-        api.get<Resguardo[]>("/mi-resguardo"),
+        api.get<ResguardoItem[]>("/mi-resguardo"),
         api.get<OrdenMovil[]>("/mis-ordenes?solo_activas=false"),
       ]);
       setUsuario(perfilRes.data);
-      setResguardos(resguardosRes.data);
-      setOrdenes(ordenesRes.data);
-    } catch (error) {
-      console.error("Error al sincronizar datos del trabajador:", error);
+      setResguardos(resguardosRes.data || []);
+      setOrdenes(ordenesRes.data || []);
+    } catch {
+      setToast({ tipo: "error", mensaje: "Error al sincronizar tus datos." });
     } finally {
       setCargando(false);
     }
@@ -96,88 +77,30 @@ export function VistaTrabajador() {
     cargarDatos();
   }, [cargarDatos]);
 
-  // Cargar catálogo solo cuando abre el modal de solicitud
-  const abrirModalSolicitud = async () => {
-    setErrorForm("");
-    setMotivo("");
-    setFotoEvidencia(null);
-    setCantidad(1);
-    setModalSolicitud(true);
-    if (catalogo.length === 0) {
-      try {
-        const { data } = await api.get<InsumoCatalogo[]>("/catalogo/insumos");
-        setCatalogo(data);
-        if (data.length > 0) setInsumoSeleccionado(String(data[0].id));
-      } catch {
-        setErrorForm("No se pudo cargar el catálogo de insumos.");
-      }
-    }
-  };
-
-  const enviarSolicitud = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!usuario || !insumoSeleccionado) return;
-
-    if (tipoTramite === "REEMPLAZO_ROTURA" && !fotoEvidencia) {
-      setErrorForm(
-        "Para reportar rotura o desgaste debes adjuntar una foto de evidencia.",
-      );
-      return;
-    }
-
-    setEnviando(true);
-    setErrorForm("");
-
+  const confirmarCancelacion = async () => {
+    if (!solicitudACancelar) return;
+    setCancelando(true);
     try {
-      const payload = {
-        tipo_movimiento: tipoTramite,
-        trabajador_origen_id: tipoTramite === "DEVOLUCION" ? usuario.id : null,
-        trabajador_destino_id: tipoTramite !== "DEVOLUCION" ? usuario.id : null,
-        items_solicitados: [
-          {
-            insumo_id: Number(insumoSeleccionado),
-            cantidad: Number(cantidad),
-          },
-        ],
-        motivo: motivo.trim() || `Solicitud desde app móvil (${tipoTramite})`,
-        auto_aprobar: false,
-      };
-
-      const { data: ordenCreada } = await api.post("/ordenes", payload);
-
-      // Si adjuntó foto de evidencia, la subimos enseguida
-      if (fotoEvidencia && ordenCreada?.id) {
-        const formData = new FormData();
-        formData.append("foto", fotoEvidencia);
-        await api.post(`/ordenes/${ordenCreada.id}/evidencia`, formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      }
-
-      setModalSolicitud(false);
-      await cargarDatos();
-    } catch (err: any) {
-      setErrorForm(
-        err.response?.data?.detail || "No se pudo enviar la solicitud.",
-      );
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const cancelarSolicitud = async (ordenId: number) => {
-    if (!window.confirm(`¿Deseas cancelar tu solicitud #${ordenId}?`)) return;
-    try {
-      await api.post(`/ordenes/${ordenId}/cancelar`, {
+      await api.post(`/ordenes/${solicitudACancelar}/cancelar`, {
         motivo_cancelacion: "Cancelada por el trabajador",
       });
+      setToast({
+        tipo: "success",
+        mensaje: `Solicitud #${solicitudACancelar} cancelada.`,
+      });
+      setSolicitudACancelar(null);
       await cargarDatos();
     } catch (err: any) {
-      alert(err.response?.data?.detail || "No se pudo cancelar la solicitud.");
+      setToast({
+        tipo: "error",
+        mensaje:
+          err.response?.data?.detail || "No se pudo cancelar la solicitud.",
+      });
+    } finally {
+      setCancelando(false);
     }
   };
 
-  // Cálculo blindado contra nulos o strings mal formateados
   const valorTotal = resguardos.reduce((acc, item) => {
     const precio = Number(item.valor_unitario) || 0;
     const cant = Number(item.cantidad) || 0;
@@ -193,6 +116,8 @@ export function VistaTrabajador() {
 
   return (
     <div className="space-y-5 pb-12">
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
       {/* BANNER ROJO DE ADEUDO */}
       {usuario?.tiene_adeudos_pendientes && (
         <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-600 p-4 text-white shadow-md">
@@ -230,7 +155,7 @@ export function VistaTrabajador() {
 
               <p className="mt-2 text-sm font-medium text-blue-50">
                 {orden.detalles
-                  .map((d) => `${d.cantidad}x ${d.insumo_nombre}`)
+                  ?.map((d) => `${d.cantidad}x ${d.insumo_nombre}`)
                   .join(", ")}
               </p>
 
@@ -279,7 +204,7 @@ export function VistaTrabajador() {
         </div>
 
         <button
-          onClick={abrirModalSolicitud}
+          onClick={() => setModalSolicitud(true)}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-bold text-white active:bg-slate-800"
         >
           <PlusCircle className="h-4 w-4" />
@@ -287,19 +212,27 @@ export function VistaTrabajador() {
         </button>
       </div>
 
-      {/* LISTA DE HERRAMIENTAS BAJO RESGUARDO */}
-      <div>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">
-          Mi Equipo Asignado ({resguardos.length})
-        </h2>
+      {/* SECCIÓN DESTACADA: MI EQUIPO ASIGNADO */}
+      <section className="rounded-3xl border border-indigo-200 bg-gradient-to-b from-indigo-50/90 to-slate-100/80 p-4 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-indigo-950">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <Wrench className="h-4 w-4" />
+            </span>
+            Mi Equipo Asignado
+          </h2>
+          <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-bold text-white">
+            {resguardos.length}
+          </span>
+        </div>
 
         {cargando ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl bg-white/80 p-8 text-center text-sm text-slate-500">
             Cargando equipo asignado...
           </div>
         ) : resguardos.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <Inbox className="h-10 w-10 text-slate-300" />
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-200 bg-white/80 p-8 text-center">
+            <Inbox className="h-10 w-10 text-indigo-300" />
             <p className="mt-2 font-semibold text-slate-700">
               Sin herramientas asignadas
             </p>
@@ -308,17 +241,17 @@ export function VistaTrabajador() {
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {resguardos.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="flex items-center justify-between rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs"
               >
                 <div>
-                  <p className="font-bold text-slate-800">
+                  <p className="font-bold text-slate-900">
                     {item.insumo_nombre}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs font-semibold text-indigo-700">
                     {item.numero_serie
                       ? `Serie: ${item.numero_serie}`
                       : `Cantidad: ${item.cantidad}`}
@@ -329,7 +262,7 @@ export function VistaTrabajador() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-sm font-bold text-slate-700">
+                  <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-extrabold text-slate-800">
                     $
                     {(Number(item.valor_unitario) || 0).toLocaleString("es-MX")}
                   </span>
@@ -338,11 +271,11 @@ export function VistaTrabajador() {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* SEMÁFORO DE SOLICITUDES RECIENTES */}
       {solicitudesRecientes.length > 0 && (
-        <div className="mt-6">
+        <div>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">
             Mis Solicitudes y Trámites
           </h2>
@@ -361,11 +294,17 @@ export function VistaTrabajador() {
                         icon: <CheckCircle2 className="h-3.5 w-3.5" />,
                         texto: "Entregada",
                       }
-                    : {
-                        color: "bg-red-100 text-red-800",
-                        icon: <XCircle className="h-3.5 w-3.5" />,
-                        texto: "Rechazada",
-                      };
+                    : sol.estatus === "CANCELADA"
+                      ? {
+                          color: "bg-slate-100 text-slate-600",
+                          icon: <XCircle className="h-3.5 w-3.5" />,
+                          texto: "Cancelada",
+                        }
+                      : {
+                          color: "bg-red-100 text-red-800",
+                          icon: <XCircle className="h-3.5 w-3.5" />,
+                          texto: "Rechazada",
+                        };
 
               return (
                 <div
@@ -385,7 +324,7 @@ export function VistaTrabajador() {
                       </span>
                       {sol.estatus === "PENDIENTE" && (
                         <button
-                          onClick={() => cancelarSolicitud(sol.id)}
+                          onClick={() => setSolicitudACancelar(sol.id)}
                           className="rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
                         >
                           Cancelar
@@ -396,7 +335,7 @@ export function VistaTrabajador() {
 
                   <p className="mt-2 text-sm font-semibold text-slate-800">
                     {sol.detalles
-                      .map((d) => `${d.cantidad}x ${d.insumo_nombre}`)
+                      ?.map((d) => `${d.cantidad}x ${d.insumo_nombre}`)
                       .join(", ")}
                   </p>
 
@@ -418,136 +357,34 @@ export function VistaTrabajador() {
           ordenId={ordenIdFirma}
           onCerrar={() => {
             setOrdenIdFirma(null);
-            cargarDatos(); // Refresca automáticamente tras cerrar el modal de firma
+            cargarDatos();
           }}
         />
       )}
 
-      {/* MODAL BUZÓN DE SOLICITUDES / INCIDENCIAS */}
-      {modalSolicitud && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-800">
-                Nuevo Trámite en Campo
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalSolicitud(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {errorForm && (
-              <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-600">
-                {errorForm}
-              </div>
-            )}
-
-            <form onSubmit={enviarSolicitud} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Tipo de Trámite
-                </label>
-                <select
-                  value={tipoTramite}
-                  onChange={(e) => setTipoTramite(e.target.value as any)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm font-medium outline-none focus:border-blue-600"
-                >
-                  <option value="ENTREGA">
-                    Solicitar Material / Herramienta Nueva
-                  </option>
-                  <option value="REEMPLAZO_ROTURA">
-                    Cambio por Desgaste o Rotura
-                  </option>
-                  <option value="DEVOLUCION">Devolver Equipo al Almacén</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Herramienta o Insumo
-                </label>
-                <select
-                  value={insumoSeleccionado}
-                  onChange={(e) => setInsumoSeleccionado(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm font-medium outline-none focus:border-blue-600"
-                >
-                  {catalogo.map((ins) => (
-                    <option key={ins.id} value={ins.id}>
-                      {ins.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Cantidad
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={cantidad}
-                  onChange={(e) => setCantidad(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm font-medium outline-none focus:border-blue-600"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Motivo / Detalle
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                  placeholder="Ej. Guantes rotos por uso en soldadura..."
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm outline-none focus:border-blue-600"
-                />
-              </div>
-
-              {tipoTramite === "REEMPLAZO_ROTURA" && (
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Foto de Evidencia (Obligatoria)
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                    <Camera className="h-4 w-4" />
-                    <span>
-                      {fotoEvidencia
-                        ? fotoEvidencia.name
-                        : "Tomar o Adjuntar Foto"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={(e) =>
-                        setFotoEvidencia(e.target.files?.[0] || null)
-                      }
-                    />
-                  </label>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={enviando}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
-              >
-                {enviando ? "Enviando solicitud..." : "Enviar a Oficina"}
-              </button>
-            </form>
-          </div>
-        </div>
+      {/* MODAL BUZÓN DE SOLICITUDES */}
+      {modalSolicitud && usuario && (
+        <ModalSolicitudTrabajador
+          usuarioId={usuario.id}
+          resguardos={resguardos}
+          onCerrar={() => setModalSolicitud(false)}
+          onExito={(msg) => {
+            setModalSolicitud(false);
+            setToast({ tipo: "success", mensaje: msg });
+            cargarDatos();
+          }}
+        />
       )}
-      <div />
+
+      {/* MODAL CONFIRMACIÓN CANCELACIÓN */}
+      <ConfirmModal
+        abierto={solicitudACancelar !== null}
+        titulo={`Cancelar Solicitud #${solicitudACancelar}`}
+        mensaje="¿Seguro que deseas cancelar esta solicitud? Tendrás que crear una nueva si vuelves a necesitarla."
+        cargando={cancelando}
+        onConfirmar={confirmarCancelacion}
+        onCancelar={() => setSolicitudACancelar(null)}
+      />
     </div>
   );
 }

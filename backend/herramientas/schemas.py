@@ -242,7 +242,7 @@ class InsumoIn(Schema):
     nombre: str
     descripcion: str = ""
     categoria: str
-    tipo_control: Literal["SERIE", "CONSUMIBLE"]
+    tipo_control: str
     precio_referencia: Decimal = Field(default=Decimal("0.00"), ge=0)
     stock_minimo: int = Field(default=5, ge=0)
     activo: bool = True

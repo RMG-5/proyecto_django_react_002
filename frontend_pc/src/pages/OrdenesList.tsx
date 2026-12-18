@@ -513,7 +513,7 @@ export function OrdenesList() {
 
           <Divider orientation="left" plain>
             <Text type="secondary">
-              Insumos Individuales Adicionales (Opcional)
+              Asignar Insumos Individuales (Opcional)
             </Text>
           </Divider>
 

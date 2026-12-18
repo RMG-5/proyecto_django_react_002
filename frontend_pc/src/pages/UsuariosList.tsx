@@ -76,7 +76,7 @@ export function UsuariosList() {
   const [busqueda, setBusqueda] = useState("");
   const [filtroRol, setFiltroRol] = useState<string | null>(null);
   const [soloActivos, setSoloActivos] = useState<boolean>(true);
-  const [pageSize, setPageSize] = useState(12);
+  const [pageSize, setPageSize] = useState(10);
 
   // Modal Alta / Edición
   const [modalCrudOpen, setModalCrudOpen] = useState(false);
@@ -394,7 +394,7 @@ export function UsuariosList() {
         pagination={{
           pageSize,
           showSizeChanger: true,
-          pageSizeOptions: ["10", "12", "25", "50"],
+          pageSizeOptions: ["10", "15", "25", "50"],
           onShowSizeChange: (_, size) => setPageSize(size),
         }}
       >
@@ -466,6 +466,8 @@ export function UsuariosList() {
               />
               <Button
                 size="small"
+                color="green"
+                variant="outlined"
                 icon={<FileExcelOutlined />}
                 title="Descargar hoja de resguardo en Excel"
                 onClick={() => descargarResguardoExcel(record)}
@@ -540,13 +542,14 @@ export function UsuariosList() {
               <Input
                 disabled={Boolean(usuarioEditando)}
                 autoComplete="off"
-                placeholder="Ej. jperez"
+                placeholder="Ej. kevin_garcia"
               />
             </Form.Item>
 
             <Form.Item
               name="numero_empleado"
-              label="No. Empleado (Opcional)"
+              label="No. Empleado"
+              rules={[{ required: true }]}
               style={{ flex: 1 }}
             >
               <Input placeholder="Ej. EMP-042" />
@@ -555,11 +558,11 @@ export function UsuariosList() {
 
           <Space style={{ display: "flex" }} size="middle">
             <Form.Item name="first_name" label="Nombre(s)" style={{ flex: 1 }}>
-              <Input placeholder="Juan" />
+              <Input placeholder="Kevin" />
             </Form.Item>
 
             <Form.Item name="last_name" label="Apellidos" style={{ flex: 1 }}>
-              <Input placeholder="Pérez López" />
+              <Input placeholder="García Robles" />
             </Form.Item>
           </Space>
 
@@ -591,7 +594,7 @@ export function UsuariosList() {
               style={{ flex: 1 }}
             >
               <Input
-                placeholder="443-000-0000"
+                placeholder="443-170-6207"
                 maxLength={12}
                 onChange={(e) =>
                   formCrud.setFieldValue(
@@ -616,7 +619,7 @@ export function UsuariosList() {
             }
             rules={
               usuarioEditando
-                ? []
+                ? [{ min: 8, message: "Debe tener al menos 8 caracteres" }]
                 : [
                     {
                       required: true,
