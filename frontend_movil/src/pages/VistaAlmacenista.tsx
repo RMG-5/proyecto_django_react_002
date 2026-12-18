@@ -15,7 +15,7 @@ import {
   type ItemDisponible,
 } from "../components/ModalValidacionFirma";
 import { ModalTraspasoDirecto } from "../components/ModalTraspasoDirecto";
-import { ConfirmModal } from "../components/ConfirmModal";
+import { ModalConfirmacion } from "../components/ModalConfirmacion";
 import { Toast, type ToastData } from "../components/Toast";
 
 export function VistaAlmacenista() {
@@ -219,7 +219,7 @@ export function VistaAlmacenista() {
       )}
 
       {/* MODAL CONFIRMACIÓN CANCELAR */}
-      <ConfirmModal
+      <ModalConfirmacion
         abierto={ordenACancelar !== null}
         titulo={`Cancelar Orden #${ordenACancelar}`}
         mensaje="Esta acción anulará la orden en ventanilla. ¿Deseas continuar?"

@@ -8,7 +8,7 @@ interface Props {
   onCerrar: () => void;
 }
 
-export function TokenModal({ ordenId, onCerrar }: Props) {
+export function ModalMostrarToken({ ordenId, onCerrar }: Props) {
   const [codigo, setCodigo] = useState<string | null>(null);
   const [expira, setExpira] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 
 export interface ToastData {
@@ -11,19 +11,78 @@ interface Props {
   onClose: () => void;
 }
 
+const DURACION_TOTAL = 4000; // 4 segundos
+
 export function Toast({ toast, onClose }: Props) {
+  const [visible, setVisible] = useState(false);
+
+  // Referencias para controlar el temporizador sin causar re-renders innecesarios
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tiempoInicioRef = useRef<number>(0);
+  const tiempoRestanteRef = useRef<number>(DURACION_TOTAL);
+
+  const cerrarConAnimacion = useCallback(() => {
+    setVisible(false);
+    setTimeout(() => {
+      onClose();
+    }, 400); // Debe coincidir con duration-400 de Tailwind
+  }, [onClose]);
+
+  // Inicia o reanuda la cuenta regresiva
+  const iniciarTemporizador = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+
+    tiempoInicioRef.current = Date.now();
+    timerRef.current = setTimeout(() => {
+      cerrarConAnimacion();
+    }, tiempoRestanteRef.current);
+  }, [cerrarConAnimacion]);
+
+  // Pausa la cuenta regresiva y calcula cuánto tiempo queda
+  const pausarTemporizador = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+      const tiempoTranscurrido = Date.now() - tiempoInicioRef.current;
+      tiempoRestanteRef.current = Math.max(
+        0,
+        tiempoRestanteRef.current - tiempoTranscurrido
+      );
+    }
+  };
+
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(onClose, 3500);
-    return () => clearTimeout(timer);
-  }, [toast, onClose]);
+    if (!toast) {
+      setVisible(false);
+      return;
+    }
+
+    // Reiniciamos el tiempo restante cada vez que llega un toast nuevo
+    tiempoRestanteRef.current = DURACION_TOTAL;
+
+    const enterTimer = setTimeout(() => setVisible(true), 10);
+    iniciarTemporizador();
+
+    return () => {
+      clearTimeout(enterTimer);
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [toast, iniciarTemporizador]);
 
   if (!toast) return null;
 
   const esError = toast.tipo === "error";
 
   return (
-    <div className="fixed top-4 left-1/2 z-[60] w-[92%] max-w-sm -translate-x-1/2 animate-fade-in">
+    <div
+      onMouseEnter={pausarTemporizador}
+      onMouseLeave={iniciarTemporizador}
+      className={`fixed top-4 left-1/2 z-[60] w-[92%] max-w-sm -translate-x-1/2 transition-all duration-400 ease-in-out ${
+        visible
+          ? "translate-y-0 opacity-100"
+          : "-translate-y-4 opacity-0 pointer-events-none"
+      }`}
+    >
       <div
         className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-bold shadow-lg ${
           esError
@@ -39,7 +98,10 @@ export function Toast({ toast, onClose }: Props) {
           )}
           <span>{toast.mensaje}</span>
         </div>
-        <button onClick={onClose} className="rounded-lg p-1 hover:bg-white/20">
+        <button
+          onClick={cerrarConAnimacion}
+          className="rounded-lg p-1 hover:bg-white/20"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>

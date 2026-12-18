@@ -14,12 +14,12 @@ import {
 import api from "../api/axios";
 import { useAuthStore } from "../store/authStore";
 import type { Usuario } from "../store/authStore";
-import { TokenModal } from "../components/TokenModal";
+import { ModalMostrarToken } from "../components/ModalMostrarToken";
 import {
   ModalSolicitudTrabajador,
   type ResguardoItem,
 } from "../components/ModalSolicitudTrabajador";
-import { ConfirmModal } from "../components/ConfirmModal";
+import { ModalConfirmacion } from "../components/ModalConfirmacion";
 import { Toast, type ToastData } from "../components/Toast";
 
 interface DetalleOrden {
@@ -353,7 +353,7 @@ export function VistaTrabajador() {
 
       {/* MODAL FIRMA QR / PIN */}
       {ordenIdFirma && (
-        <TokenModal
+        <ModalMostrarToken
           ordenId={ordenIdFirma}
           onCerrar={() => {
             setOrdenIdFirma(null);
@@ -377,7 +377,7 @@ export function VistaTrabajador() {
       )}
 
       {/* MODAL CONFIRMACIÓN CANCELACIÓN */}
-      <ConfirmModal
+      <ModalConfirmacion
         abierto={solicitudACancelar !== null}
         titulo={`Cancelar Solicitud #${solicitudACancelar}`}
         mensaje="¿Seguro que deseas cancelar esta solicitud? Tendrás que crear una nueva si vuelves a necesitarla."

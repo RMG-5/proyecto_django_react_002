@@ -10,7 +10,7 @@ interface Props {
   onCancelar: () => void;
 }
 
-export function ConfirmModal({
+export function ModalConfirmacion({
   abierto,
   titulo,
   mensaje,
