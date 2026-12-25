@@ -1,0 +1,63 @@
+{
+  "pages": {
+    "login": {
+      "title": "Inicia sesión en tu cuenta",
+      "signin": "Iniciar sesión",
+      "signup": "Registrarse",
+      "divider": "o",
+      "fields": {
+        "email": "Correo electrónico",
+        "password": "Contraseña"
+      },
+      "errors": {
+        "validEmail": "Correo electrónico inválido"
+      },
+      "buttons": {
+        "submit": "Entrar",
+        "forgotPassword": "¿Olvidaste tu contraseña?",
+        "noAccount": "¿No tienes cuenta?",
+        "rememberMe": "Recordarme"
+      }
+    }
+  },
+  "buttons": {
+    "create": "Crear",
+    "save": "Guardar",
+    "logout": "Cerrar sesión",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "cancel": "Cancelar",
+    "confirm": "¿Estás seguro?",
+    "filter": "Filtrar",
+    "clear": "Limpiar",
+    "refresh": "Actualizar",
+    "show": "Ver",
+    "clone": "Clonar"
+  },
+  "notifications": {
+    "success": "Operación exitosa",
+    "error": "Error (código de estado: {{statusCode}})",
+    "undoable": "Tienes {{seconds}} segundos para deshacer",
+    "createSuccess": "{{resource}} creado correctamente",
+    "createError": "Hubo un error al crear {{resource}} (código: {{statusCode}})",
+    "deleteSuccess": "{{resource}} eliminado correctamente",
+    "deleteError": "Error al eliminar {{resource}} (código: {{statusCode}})",
+    "editSuccess": "{{resource}} actualizado correctamente",
+    "editError": "Error al actualizar {{resource}} (código: {{statusCode}})"
+  },
+  "table": {
+    "actions": "Acciones"
+  },
+  "posts": {
+    "posts": "Publicaciones",
+    "fields": {
+      "id": "ID",
+      "title": "Título",
+      "status": {
+        "title": "Estado",
+        "published": "Publicado",
+        "draft": "Borrador"
+      }
+    }
+  }
+}

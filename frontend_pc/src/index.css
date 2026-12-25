@@ -1,0 +1,68 @@
+/* =========================================
+  1. ANCHO DEL MENÚ LATERAL (255px)
+   ========================================= */
+/* 1. Ancho del menú lateral cuando está expandido */
+.ant-layout-sider:not(.ant-layout-sider-collapsed) {
+  width: 255px !important;
+  max-width: 255px !important;
+  min-width: 255px !important;
+  flex: 0 0 255px !important;
+}
+
+/* 2. Ajusta el ancho del encabezado ("Control Herramienta") y del botón inferior de colapsar */
+.ant-layout-sider:not(.ant-layout-sider-collapsed) > div:first-child,
+.ant-layout-sider:not(.ant-layout-sider-collapsed) .ant-layout-sider-trigger {
+  width: 255px !important;
+}
+
+/* 3. Elimina el espacio extra de 200px (ajusta el div espaciador invisible de Refine) */
+div[style*="width: 200px"] {
+  width: 255px !important;
+  flex: 0 0 255px !important;
+}
+
+/* Mantiene el margen correcto cuando el menú NO está colapsado */
+.ant-layout-sider:not(.ant-layout-sider-collapsed) ~ .ant-layout {
+  margin-left: 0 !important;
+}
+
+/* =========================================
+  2. BOTÓN DE CERRAR SESIÓN HASTA ABAJO
+   ========================================= */
+/* Convierte la lista del menú en un contenedor flexible vertical */
+.ant-layout-sider-children .ant-menu {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 112px); /* Resta la altura del título superior y el botón de colapsar */
+}
+
+/* Empuja el último elemento (Cerrar sesión) al fondo */
+.ant-layout-sider-children .ant-menu > li:last-child {
+  margin-top: auto !important;
+  margin-bottom: 10px !important;
+}
+
+/* =========================================
+  3. MÁRGENES MÁS ANGOSTOS EN LAS TABLAS
+   ========================================= */
+/* Reduce el contenedor principal exterior (sobrescribe el padding de 24px de Refine) */
+.ant-layout-content,
+.ant-layout-content > div {
+  padding: 5px !important;
+}
+
+/* Reduce el encabezado de la vista <List> (donde va el título y botón "Crear") */
+.ant-page-header {
+  padding: 5px 7px !important;
+}
+
+/* Reduce el espacio interno de la tarjeta donde vive la tabla */
+.ant-page-header-content,
+.ant-card-body {
+  padding: 10px !important;
+}
+
+/* (Opcional) Hace un poco más compactas las celdas de la tabla */
+.ant-table-cell {
+  padding: 5px 7px !important;
+}
