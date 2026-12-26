@@ -276,7 +276,12 @@ export function OrdenesList() {
                   cancelText="No"
                   onConfirm={() => cancelarOrden(record.id)}
                 >
-                  <Button size="small" danger icon={<StopOutlined />}>
+                  <Button
+                    size="small"
+                    danger
+                    icon={<StopOutlined />}
+                    title="Cancelar solicitud"
+                  >
                     Cancelar
                   </Button>
                 </Popconfirm>

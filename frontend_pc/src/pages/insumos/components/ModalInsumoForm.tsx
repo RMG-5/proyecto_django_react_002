@@ -1,8 +1,12 @@
 import React, { useEffect } from "react";
-import { Form, Input, InputNumber, Select, Space, App } from "antd";
+import { Form, Input, InputNumber, Select, Row, Col, App } from "antd";
 import { useCreate, useUpdate } from "@refinedev/core";
 import { DraggableModal } from "../../../components/DraggableModal";
-import type { Insumo, CategoriaInsumo, TipoControl } from "../../../types/models";
+import type {
+  Insumo,
+  CategoriaInsumo,
+  TipoControl,
+} from "../../../types/models";
 
 interface ModalInsumoFormProps {
   open: boolean;
@@ -64,8 +68,9 @@ export const ModalInsumoForm: React.FC<ModalInsumoFormProps> = ({
             message.success("Insumo actualizado correctamente");
             onClose();
           },
-          onError: (err) => message.error(err.message || "Error al actualizar insumo"),
-        }
+          onError: (err) =>
+            message.error(err.message || "Error al actualizar insumo"),
+        },
       );
     } else {
       crearInsumo(
@@ -75,8 +80,9 @@ export const ModalInsumoForm: React.FC<ModalInsumoFormProps> = ({
             message.success("Insumo registrado en el catálogo");
             onClose();
           },
-          onError: (err) => message.error(err.message || "Error al registrar insumo"),
-        }
+          onError: (err) =>
+            message.error(err.message || "Error al registrar insumo"),
+        },
       );
     }
   };
@@ -102,40 +108,80 @@ export const ModalInsumoForm: React.FC<ModalInsumoFormProps> = ({
         </Form.Item>
 
         <Form.Item name="descripcion" label="Descripción (Opcional)">
-          <Input.TextArea rows={2} placeholder="Especificaciones, modelo o talla..." />
+          <Input.TextArea
+            rows={2}
+            placeholder="Especificaciones, modelo o talla..."
+          />
         </Form.Item>
 
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item name="categoria" label="Categoría" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "EQUIPO DE SEGURIDAD", label: "Equipo de Seguridad (EPP)" },
-                { value: "HERRAMIENTA MENOR", label: "Herramienta Eléctrica / Manual" },
-                { value: "CONSUMIBLE", label: "Consumible" },
-              ]}
-            />
-          </Form.Item>
+        {/* Reemplazo del primer Space por Row y Col */}
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="categoria"
+              label="Categoría"
+              rules={[{ required: true }]}
+            >
+              <Select
+                options={[
+                  {
+                    value: "EQUIPO DE SEGURIDAD",
+                    label: "Equipo de Seguridad",
+                  },
+                  {
+                    value: "HERRAMIENTA MENOR",
+                    label: "Herramienta Eléctrica / Manual",
+                  },
+                  { value: "CONSUMIBLE", label: "Consumible" },
+                ]}
+              />
+            </Form.Item>
+          </Col>
 
-          <Form.Item name="tipo_control" label="Tipo de Control" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <Select
-              disabled={Boolean(insumoEditando)}
-              options={[
-                { value: "CANTIDAD", label: "Por Cantidad (Volumen)" },
-                { value: "SERIE", label: "Por Número de Serie" },
-              ]}
-            />
-          </Form.Item>
-        </Space>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="tipo_control"
+              label="Tipo de Control"
+              rules={[{ required: true }]}
+            >
+              <Select
+                disabled={Boolean(insumoEditando)}
+                options={[
+                  { value: "CANTIDAD", label: "Por Cantidad (Volumen)" },
+                  { value: "SERIE", label: "Por Número de Serie" },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item name="precio_referencia" label="Precio de Referencia (MXN)" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <InputNumber min={0} step={10} style={{ width: "100%" }} prefix="$" />
-          </Form.Item>
+        {/* También aplicamos Row y Col al segundo par de campos para mantener la consistencia */}
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="precio_referencia"
+              label="Precio de Referencia (MXN)"
+              rules={[{ required: true }]}
+            >
+              <InputNumber
+                min={0}
+                step={10}
+                style={{ width: "100%" }}
+                prefix="$"
+              />
+            </Form.Item>
+          </Col>
 
-          <Form.Item name="stock_minimo" label="Stock Mínimo de Alerta" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <InputNumber min={0} style={{ width: "100%" }} />
-          </Form.Item>
-        </Space>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="stock_minimo"
+              label="Stock Mínimo de Alerta"
+              rules={[{ required: true }]}
+            >
+              <InputNumber min={0} style={{ width: "100%" }} />
+            </Form.Item>
+          </Col>
+        </Row>
       </Form>
     </DraggableModal>
   );

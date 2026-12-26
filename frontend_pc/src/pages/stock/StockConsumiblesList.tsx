@@ -21,7 +21,7 @@ import {
 import api from "../../api/axios";
 import { ResponsiveTable } from "../../components/ResponsiveTable";
 import { useTablePagination } from "../../hooks/useTablePagination";
-import { formatearMoneda } from "../../utils/formatters";
+import { formatearMoneda, formatearFecha } from "../../utils/formatters";
 import { ModalEntradaCompra } from "./components/ModalEntradaCompra";
 import type { Insumo } from "../../types/models";
 
@@ -190,12 +190,45 @@ export function StockConsumiblesList() {
           }}
         />
         <Table.Column
-          dataIndex="precio_referencia"
-          title="Costo Unitario Ref."
+          dataIndex="precio_ultima_compra"
+          title="Costo Unitario"
           width={200}
-          minWidth={120}
+          minWidth={130}
           align="center"
-          render={(val) => formatearMoneda(val)}
+          render={(precioCompra, record: Insumo) => {
+            const tieneCompra =
+              precioCompra !== null &&
+              precioCompra !== undefined &&
+              Number(precioCompra) > 0;
+            const montoMostrar = tieneCompra
+              ? precioCompra
+              : record.precio_referencia;
+
+            return (
+              <div>
+                <div>{formatearMoneda(montoMostrar)}</div>
+                <Text type="secondary" style={{ fontSize: 11 }}>
+                  {tieneCompra ? "Última compra" : "Ref. catálogo"}
+                </Text>
+              </div>
+            );
+          }}
+        />
+        <Table.Column
+          dataIndex="fecha_ultima_compra"
+          title="Última Compra"
+          width={180}
+          minWidth={130}
+          align="center"
+          render={(fecha: string | null | undefined) =>
+            fecha ? (
+              formatearFecha(fecha)
+            ) : (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Sin registro
+              </Text>
+            )
+          }
         />
         <Table.Column
           title="Acciones"

@@ -39,6 +39,8 @@ export interface Insumo {
   stock_minimo: number;
   activo: boolean;
   stock_actual: number;
+  fecha_ultima_compra?: string | null;
+  precio_ultima_compra?: string | number | null;
 }
 
 export interface DetalleKit {

@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Form, Input, InputNumber, Select, Space, DatePicker, App } from "antd";
+import { Form, Input, InputNumber, Select, DatePicker, Row, Col, App } from "antd";
 import type { Dayjs } from "dayjs";
 import { useCreate, useList } from "@refinedev/core";
 import { DraggableModal } from "../../../components/DraggableModal";
@@ -18,7 +18,10 @@ interface RegistrarSerieFormValues {
   fecha_compra?: Dayjs;
 }
 
-export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({ open, onClose }) => {
+export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({
+  open,
+  onClose,
+}) => {
   const { message } = App.useApp();
   const [form] = Form.useForm<RegistrarSerieFormValues>();
 
@@ -29,7 +32,7 @@ export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({ open, 
   });
 
   const insumosSeriados = (insumosQuery.data?.data || []).filter(
-    (ins) => ins.tipo_control === "SERIE" && ins.activo
+    (ins) => ins.tipo_control === "SERIE" && ins.activo,
   );
 
   const { mutate: registrarSerie, isPending: creando } = useCreate();
@@ -53,7 +56,9 @@ export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({ open, 
       insumo_id: values.insumo_id,
       numero_serie: values.numero_serie.trim(),
       estado_fisico: values.estado_fisico,
-      fecha_compra: values.fecha_compra ? values.fecha_compra.format("YYYY-MM-DD") : null,
+      fecha_compra: values.fecha_compra
+        ? values.fecha_compra.format("YYYY-MM-DD")
+        : null,
       costo_compra: values.costo_compra ?? null,
     };
 
@@ -61,13 +66,15 @@ export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({ open, 
       { resource: "oficina/items-unicos", values: payload },
       {
         onSuccess: () => {
-          message.success(`Serie ${payload.numero_serie} registrada en almacén`);
+          message.success(
+            `Serie ${payload.numero_serie} registrada en almacén`,
+          );
           onClose();
         },
         onError: (error) => {
           message.error(error.message || "Error al registrar número de serie");
         },
-      }
+      },
     );
   };
 
@@ -103,25 +110,36 @@ export const ModalRegistrarSerie: React.FC<ModalRegistrarSerieProps> = ({ open, 
         <Form.Item
           name="numero_serie"
           label="Número de Serie Único (SN)"
-          rules={[{ required: true, message: "Ingresa o escanea el número de serie" }]}
+          rules={[
+            { required: true, message: "Ingresa o escanea el número de serie" },
+          ]}
         >
           <Input placeholder="Ej. MAK-99812-MX" />
         </Form.Item>
 
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item name="estado_fisico" label="Estado Inicial" style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "NUEVO", label: "Nuevo" },
-                { value: "BUENO", label: "Usado - Buen Estado" },
-              ]}
-            />
-          </Form.Item>
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item name="estado_fisico" label="Estado Inicial">
+              <Select
+                options={[
+                  { value: "NUEVO", label: "Nuevo" },
+                  { value: "BUENO", label: "Usado - Buen Estado" },
+                ]}
+              />
+            </Form.Item>
+          </Col>
 
-          <Form.Item name="costo_compra" label="Costo Real de Compra (MXN)" style={{ flex: 1 }}>
-            <InputNumber min={0} step={50} style={{ width: "100%" }} prefix="$" />
-          </Form.Item>
-        </Space>
+          <Col xs={24} sm={12}>
+            <Form.Item name="costo_compra" label="Costo Real de Compra (MXN)">
+              <InputNumber
+                min={0}
+                step={50}
+                style={{ width: "100%" }}
+                prefix="$"
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <Form.Item name="fecha_compra" label="Fecha de Compra / Factura">
           <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />

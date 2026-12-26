@@ -1,5 +1,14 @@
 import React from "react";
-import { Form, Select, Space, Divider, Typography, InputNumber, Button } from "antd";
+import {
+  Form,
+  Select,
+  InputNumber,
+  Button,
+  Divider,
+  Typography,
+  Row,
+  Col,
+} from "antd";
 import { PlusOutlined, MinusCircleOutlined } from "@ant-design/icons";
 import type { FormInstance } from "antd";
 import type { Insumo, Kit } from "../../../types/models";
@@ -21,7 +30,10 @@ export const SeccionEntregaForm: React.FC<SeccionEntregaFormProps> = ({
 
   return (
     <>
-      <Form.Item name="kits_ids" label="3. Asignar Kits Predefinidos (Opcional)">
+      <Form.Item
+        name="kits_ids"
+        label="3. Asignar Kits Predefinidos (Opcional)"
+      >
         <Select
           mode="multiple"
           allowClear
@@ -47,40 +59,63 @@ export const SeccionEntregaForm: React.FC<SeccionEntregaFormProps> = ({
               const maxDisponible = insumoObj ? insumoObj.stock_actual : 100;
 
               return (
-                <Space key={key} style={{ display: "flex", marginBottom: 8 }} align="baseline">
-                  <Form.Item
-                    {...restField}
-                    name={[name, "insumo_id"]}
-                    rules={[{ required: true, message: "Elige insumo" }]}
-                    style={{ width: 420, marginBottom: 0 }}
-                  >
-                    <Select
-                      showSearch
-                      placeholder="Selecciona herramienta o consumible..."
-                      optionFilterProp="label"
-                      options={listaInsumos.map((ins) => ({
-                        value: ins.id,
-                        disabled: ins.stock_actual <= 0,
-                        label: `${ins.nombre} — Disp: ${ins.stock_actual}`,
-                      }))}
+                <Row
+                  key={key}
+                  gutter={[8, 8]}
+                  align="middle"
+                  style={{ marginBottom: 12 }}
+                >
+                  {/* Selector de insumo: 100% en móvil, 17 columnas en escritorio */}
+                  <Col xs={24} sm={17}>
+                    <Form.Item
+                      {...restField}
+                      name={[name, "insumo_id"]}
+                      rules={[{ required: true, message: "Elige insumo" }]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <Select
+                        showSearch
+                        placeholder="Selecciona herramienta o consumible..."
+                        optionFilterProp="label"
+                        options={listaInsumos.map((ins) => ({
+                          value: ins.id,
+                          disabled: ins.stock_actual <= 0,
+                          label: `${ins.nombre} — Disp: ${ins.stock_actual}`,
+                        }))}
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  {/* Cantidad: comparte la segunda fila en móvil con el botón eliminar */}
+                  <Col xs={21} sm={5}>
+                    <Form.Item
+                      {...restField}
+                      name={[name, "cantidad"]}
+                      initialValue={1}
+                      rules={[{ required: true, message: "Cant." }]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <InputNumber
+                        min={1}
+                        max={Math.max(1, maxDisponible)}
+                        style={{ width: "100%" }}
+                        placeholder="Cant."
+                      />
+                    </Form.Item>
+                  </Col>
+
+                  {/* Botón eliminar siempre visible (los insumos sueltos son opcionales) */}
+                  <Col xs={3} sm={2} style={{ textAlign: "right" }}>
+                    <MinusCircleOutlined
+                      onClick={() => remove(name)}
+                      style={{
+                        color: "#ff4d4f",
+                        fontSize: 18,
+                        cursor: "pointer",
+                      }}
                     />
-                  </Form.Item>
-
-                  <Form.Item
-                    {...restField}
-                    name={[name, "cantidad"]}
-                    initialValue={1}
-                    rules={[{ required: true, message: "Cant." }]}
-                    style={{ width: 110, marginBottom: 0 }}
-                  >
-                    <InputNumber min={1} max={Math.max(1, maxDisponible)} style={{ width: "100%" }} />
-                  </Form.Item>
-
-                  <MinusCircleOutlined
-                    onClick={() => remove(name)}
-                    style={{ color: "#ff4d4f", fontSize: 18, cursor: "pointer" }}
-                  />
-                </Space>
+                  </Col>
+                </Row>
               );
             })}
 

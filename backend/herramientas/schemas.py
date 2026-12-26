@@ -286,6 +286,8 @@ class InsumoOut(Schema):
     stock_minimo: int
     activo: bool
     stock_actual: int
+    fecha_ultima_compra: date | None = None
+    precio_ultima_compra: Decimal | None = None
 
     @staticmethod
     def resolve_stock_actual(obj):
@@ -297,6 +299,16 @@ class InsumoOut(Schema):
             )
         stock = getattr(obj, "stock_consumible", None)
         return stock.cantidad_disponible if stock else 0
+
+    @staticmethod
+    def resolve_fecha_ultima_compra(obj):
+        stock = getattr(obj, "stock_consumible", None)
+        return stock.fecha_ultima_compra if stock else None
+
+    @staticmethod
+    def resolve_precio_ultima_compra(obj):
+        stock = getattr(obj, "stock_consumible", None)
+        return stock.precio_ultima_compra if stock else None
 
 
 class StockConsumibleOut(Schema):

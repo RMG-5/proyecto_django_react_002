@@ -1,11 +1,20 @@
 import React, { useEffect, useMemo } from "react";
-import { Form, Input, Select, Alert, Radio, App } from "antd";
-import { ArrowUpOutlined, ArrowDownOutlined, WarningOutlined } from "@ant-design/icons";
+import { Form, Input, Select, Alert, Radio, Grid, App } from "antd";
+import {
+  ArrowUpOutlined,
+  ArrowDownOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
 import { useList, useCustom, useCustomMutation } from "@refinedev/core";
 import { DraggableModal } from "../../../components/DraggableModal";
 import { SeccionEntregaForm } from "./SeccionEntregaForm";
 import { SeccionDevolucionForm } from "./SeccionDevolucionForm";
-import type { Insumo, Kit, UsuarioAdmin, ResguardoEmpleado } from "../../../types/models";
+import type {
+  Insumo,
+  Kit,
+  UsuarioAdmin,
+  ResguardoEmpleado,
+} from "../../../types/models";
 
 interface ModalNuevaOrdenProps {
   open: boolean;
@@ -13,9 +22,16 @@ interface ModalNuevaOrdenProps {
   onSuccess: () => void;
 }
 
-export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose, onSuccess }) => {
+export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({
+  open,
+  onClose,
+  onSuccess,
+}) => {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+
+  const screens = Grid.useBreakpoint();
+  const esMovil = screens.xs && !screens.sm;
 
   const tipoMovimiento = Form.useWatch("tipo_movimiento", form) || "ENTREGA";
   const trabajadorId = Form.useWatch("trabajador_id", form);
@@ -44,23 +60,38 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
   const { query: resguardoQuery } = useCustom<ResguardoEmpleado[]>({
     url: `/trabajadores/${trabajadorId}/resguardo`,
     method: "get",
-    queryOptions: { enabled: open && tipoMovimiento === "DEVOLUCION" && Boolean(trabajadorId) },
+    queryOptions: {
+      enabled: open && tipoMovimiento === "DEVOLUCION" && Boolean(trabajadorId),
+    },
   });
 
   const { mutate: crearOrden, isPending: guardando } = useCustomMutation();
 
   const trabajadoresActivos = useMemo(
-    () => (usuariosQuery.data?.data || []).filter((u) => u.is_active && u.rol === "TRABAJADOR"),
-    [usuariosQuery.data]
+    () =>
+      (usuariosQuery.data?.data || []).filter(
+        (u) => u.is_active && u.rol === "TRABAJADOR",
+      ),
+    [usuariosQuery.data],
   );
-  const listaKits = useMemo(() => (kitsQuery.data?.data || []).filter((k) => k.activo), [kitsQuery.data]);
-  const listaInsumos = useMemo(() => (insumosQuery.data?.data || []).filter((i) => i.activo), [insumosQuery.data]);
+  const listaKits = useMemo(
+    () => (kitsQuery.data?.data || []).filter((k) => k.activo),
+    [kitsQuery.data],
+  );
+  const listaInsumos = useMemo(
+    () => (insumosQuery.data?.data || []).filter((i) => i.activo),
+    [insumosQuery.data],
+  );
   const resguardoActual = resguardoQuery.data?.data || [];
 
   useEffect(() => {
     if (open) {
       form.resetFields();
-      form.setFieldsValue({ tipo_movimiento: "ENTREGA", kits_ids: [], items_solicitados: [] });
+      form.setFieldsValue({
+        tipo_movimiento: "ENTREGA",
+        kits_ids: [],
+        items_solicitados: [],
+      });
     }
   }, [open, form]);
 
@@ -69,14 +100,22 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
     const demanda = new Map<number, number>();
 
     kitsIds.forEach((kitId) => {
-      listaKits.find((k) => k.id === kitId)?.items.forEach((item) => {
-        demanda.set(item.insumo_id, (demanda.get(item.insumo_id) || 0) + item.cantidad);
-      });
+      listaKits
+        .find((k) => k.id === kitId)
+        ?.items.forEach((item) => {
+          demanda.set(
+            item.insumo_id,
+            (demanda.get(item.insumo_id) || 0) + item.cantidad,
+          );
+        });
     });
 
     itemsSolicitados.forEach((item) => {
       if (item?.insumo_id && item?.cantidad) {
-        demanda.set(item.insumo_id, (demanda.get(item.insumo_id) || 0) + item.cantidad);
+        demanda.set(
+          item.insumo_id,
+          (demanda.get(item.insumo_id) || 0) + item.cantidad,
+        );
       }
     });
 
@@ -84,7 +123,9 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
     demanda.forEach((req, insumoId) => {
       const ins = listaInsumos.find((i) => i.id === insumoId);
       if (ins && req > ins.stock_actual) {
-        faltantes.push(`${ins.nombre}: solicitas ${req}, disponibles ${ins.stock_actual}`);
+        faltantes.push(
+          `${ins.nombre}: solicitas ${req}, disponibles ${ins.stock_actual}`,
+        );
       }
     });
     return faltantes;
@@ -93,13 +134,16 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
   const handleFinish = (values: any) => {
     if (erroresStock.length > 0) return;
 
-    const kitsSeleccionados = values.tipo_movimiento === "ENTREGA" ? values.kits_ids || [] : [];
+    const kitsSeleccionados =
+      values.tipo_movimiento === "ENTREGA" ? values.kits_ids || [] : [];
     const itemsLimpios = (values.items_solicitados || [])
       .filter((i: any) => i && i.insumo_id && i.cantidad > 0)
       .map((i: any) => ({ insumo_id: i.insumo_id, cantidad: i.cantidad }));
 
     if (kitsSeleccionados.length === 0 && itemsLimpios.length === 0) {
-      message.warning("Debes agregar al menos un Kit o un artículo a la orden.");
+      message.warning(
+        "Debes agregar al menos un Kit o un artículo a la orden.",
+      );
       return;
     }
 
@@ -109,8 +153,12 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
         method: "post",
         values: {
           tipo_movimiento: values.tipo_movimiento,
-          trabajador_origen_id: values.tipo_movimiento === "DEVOLUCION" ? values.trabajador_id : null,
-          trabajador_destino_id: values.tipo_movimiento === "ENTREGA" ? values.trabajador_id : null,
+          trabajador_origen_id:
+            values.tipo_movimiento === "DEVOLUCION"
+              ? values.trabajador_id
+              : null,
+          trabajador_destino_id:
+            values.tipo_movimiento === "ENTREGA" ? values.trabajador_id : null,
           kits_ids: kitsSeleccionados,
           items_solicitados: itemsLimpios,
           motivo: values.motivo?.trim() || "Orden generada desde oficina",
@@ -123,8 +171,9 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
           onSuccess();
           onClose();
         },
-        onError: (err) => message.error(err.message || "Error al generar la orden"),
-      }
+        onError: (err) =>
+          message.error(err.message || "Error al generar la orden"),
+      },
     );
   };
 
@@ -142,7 +191,10 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
       destroyOnClose
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
-        <Form.Item name="tipo_movimiento" label="1. ¿Qué operación deseas realizar?">
+        <Form.Item
+          name="tipo_movimiento"
+          label="1. ¿Qué operación deseas realizar?"
+        >
           <Radio.Group
             buttonStyle="solid"
             onChange={(e) =>
@@ -152,12 +204,37 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
                 items_solicitados: e.target.value === "DEVOLUCION" ? [{}] : [],
               })
             }
-            style={{ width: "100%", display: "flex" }}
+            style={{
+              width: "100%",
+              display: "flex",
+              flexDirection: esMovil ? "column" : "row",
+              gap: esMovil ? 8 : 0,
+            }}
           >
-            <Radio.Button value="ENTREGA" style={{ flex: 1, textAlign: "center" }}>
+            <Radio.Button
+              value="ENTREGA"
+              style={{
+                flex: 1,
+                textAlign: "center",
+                height: "auto",
+                whiteSpace: "normal",
+                lineHeight: 1.4,
+                paddingBlock: 6,
+              }}
+            >
               <ArrowUpOutlined /> Entrega / Asignación a Trabajador
             </Radio.Button>
-            <Radio.Button value="DEVOLUCION" style={{ flex: 1, textAlign: "center" }}>
+            <Radio.Button
+              value="DEVOLUCION"
+              style={{
+                flex: 1,
+                textAlign: "center",
+                height: "auto",
+                whiteSpace: "normal",
+                lineHeight: 1.4,
+                paddingBlock: 6,
+              }}
+            >
               <ArrowDownOutlined /> Devolución hacia Almacén
             </Radio.Button>
           </Radio.Group>
@@ -165,17 +242,27 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
 
         <Form.Item
           name="trabajador_id"
-          label={tipoMovimiento === "ENTREGA" ? "2. Trabajador que recibe el equipo" : "2. Trabajador que devuelve el equipo"}
+          label={
+            tipoMovimiento === "ENTREGA"
+              ? "2. Trabajador que recibe el equipo"
+              : "2. Trabajador que devuelve el equipo"
+          }
           rules={[{ required: true, message: "Selecciona un trabajador" }]}
         >
           <Select
             showSearch
             placeholder="Buscar empleado por nombre o usuario..."
             optionFilterProp="label"
-            onChange={() => tipoMovimiento === "DEVOLUCION" && form.setFieldValue("items_solicitados", [{}])}
+            onChange={() =>
+              tipoMovimiento === "DEVOLUCION" &&
+              form.setFieldValue("items_solicitados", [{}])
+            }
             options={trabajadoresActivos.map((t) => ({
               value: t.id,
-              label: t.first_name || t.last_name ? `${t.first_name} ${t.last_name} (${t.username})` : t.username,
+              label:
+                t.first_name || t.last_name
+                  ? `${t.first_name} ${t.last_name} (${t.username})`
+                  : t.username,
             }))}
           />
         </Form.Item>
@@ -189,14 +276,20 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
             message="Stock insuficiente en almacén para completar esta orden"
             description={
               <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {erroresStock.map((err, idx) => <li key={idx}>{err}</li>)}
+                {erroresStock.map((err, idx) => (
+                  <li key={idx}>{err}</li>
+                ))}
               </ul>
             }
           />
         )}
 
         {tipoMovimiento === "ENTREGA" ? (
-          <SeccionEntregaForm form={form} listaKits={listaKits} listaInsumos={listaInsumos} />
+          <SeccionEntregaForm
+            form={form}
+            listaKits={listaKits}
+            listaInsumos={listaInsumos}
+          />
         ) : (
           <SeccionDevolucionForm
             form={form}
@@ -207,7 +300,11 @@ export const ModalNuevaOrden: React.FC<ModalNuevaOrdenProps> = ({ open, onClose,
           />
         )}
 
-        <Form.Item name="motivo" label="Observaciones / Motivo" style={{ marginTop: 16, marginBottom: 0 }}>
+        <Form.Item
+          name="motivo"
+          label="Observaciones / Motivo"
+          style={{ marginTop: 16, marginBottom: 0 }}
+        >
           <Input.TextArea rows={2} placeholder="Escribe observaciones..." />
         </Form.Item>
       </Form>

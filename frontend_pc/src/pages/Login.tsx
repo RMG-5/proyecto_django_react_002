@@ -23,9 +23,9 @@ export function Login() {
     >
       <Card
         style={{
-          width: 400,
+          width: 375,
           borderRadius: 12,
-          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
         }}
       >
         <div style={{ textAlign: "center", marginBottom: 24 }}>

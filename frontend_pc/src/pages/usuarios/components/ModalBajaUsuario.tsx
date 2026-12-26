@@ -10,7 +10,10 @@ interface ModalBajaUsuarioProps {
   onClose: () => void;
 }
 
-export const ModalBajaUsuario: React.FC<ModalBajaUsuarioProps> = ({ usuario, onClose }) => {
+export const ModalBajaUsuario: React.FC<ModalBajaUsuarioProps> = ({
+  usuario,
+  onClose,
+}) => {
   const { message } = App.useApp();
   const invalidate = useInvalidate();
 
@@ -26,20 +29,27 @@ export const ModalBajaUsuario: React.FC<ModalBajaUsuarioProps> = ({ usuario, onC
   const confirmarBaja = () => {
     if (!usuario) return;
     procesarBaja(
-      { url: `/oficina/usuarios/${usuario.id}/baja`, method: "post", values: {} },
+      {
+        url: `/oficina/usuarios/${usuario.id}/baja`,
+        method: "post",
+        values: {},
+      },
       {
         onSuccess: (res) => {
           const adeudosGenerados = res.data || [];
           if (adeudosGenerados.length > 0) {
-            message.warning(`Baja procesada. Se generaron ${adeudosGenerados.length} adeudo(s).`);
+            message.warning(
+              `Baja procesada. Se generaron ${adeudosGenerados.length} adeudo(s).`,
+            );
           } else {
             message.success("Baja procesada sin adeudos pendientes.");
           }
           invalidate({ resource: "oficina/usuarios", invalidates: ["list"] });
           onClose();
         },
-        onError: (err) => message.error(err.message || "Error al procesar la baja"),
-      }
+        onError: (err) =>
+          message.error(err.message || "Error al procesar la baja"),
+      },
     );
   };
 
@@ -56,7 +66,9 @@ export const ModalBajaUsuario: React.FC<ModalBajaUsuarioProps> = ({ usuario, onC
       destroyOnClose
     >
       {query.isFetching ? (
-        <div style={{ textAlign: "center", padding: 20 }}><Spin /></div>
+        <div style={{ textAlign: "center", padding: 20 }}>
+          <Spin />
+        </div>
       ) : resguardos.length > 0 ? (
         <Space direction="vertical" style={{ width: "100%" }} size="middle">
           <Alert
@@ -70,12 +82,28 @@ export const ModalBajaUsuario: React.FC<ModalBajaUsuarioProps> = ({ usuario, onC
             bordered
             dataSource={resguardos}
             renderItem={(item) => (
-              <List.Item>
-                <span>
+              <List.Item
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    wordBreak: "break-word",
+                  }}
+                >
                   <strong>{item.cantidad}x</strong> {item.insumo_nombre}{" "}
                   {item.numero_serie ? `(SN: ${item.numero_serie})` : ""}
                 </span>
-                <Tag color="red">{formatearMoneda(item.valor_unitario)}</Tag>
+
+                <Tag color="red" style={{ margin: 0, flexShrink: 0 }}>
+                  {formatearMoneda(item.valor_unitario)}
+                </Tag>
               </List.Item>
             )}
           />

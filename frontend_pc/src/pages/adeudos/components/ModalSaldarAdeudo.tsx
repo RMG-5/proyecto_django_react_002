@@ -72,7 +72,7 @@ export const ModalSaldarAdeudo: React.FC<ModalSaldarAdeudoProps> = ({
           {/* Se agrega un placeholder para guiar al usuario sobre qué escribir en el campo de observaciones */}
           <Input.TextArea
             rows={3}
-            placeholder="Ej. Descuento aplicado en nómina quincena 12. / Se acordo con el trabajador condonar insumo"
+            placeholder="Ej. Descuento aplicado en nómina quincena 12. / Insumo condonado por acuerdo con el trabajador."
           />
         </Form.Item>
       </Form>

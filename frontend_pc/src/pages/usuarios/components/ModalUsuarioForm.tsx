@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Form, Input, Select, Space, App } from "antd";
+import { Form, Input, Select, Row, Col, App } from "antd";
 import { useCreate, useUpdate } from "@refinedev/core";
 import { DraggableModal } from "../../../components/DraggableModal";
 import {
@@ -75,14 +75,19 @@ export const ModalUsuarioForm: React.FC<ModalUsuarioFormProps> = ({
       }
 
       actualizarUsuario(
-        { resource: "oficina/usuarios", id: usuarioEditando.id, values: payload },
+        {
+          resource: "oficina/usuarios",
+          id: usuarioEditando.id,
+          values: payload,
+        },
         {
           onSuccess: () => {
             message.success("Datos del empleado actualizados");
             onClose();
           },
-          onError: (err) => message.error(err.message || "Error al actualizar usuario"),
-        }
+          onError: (err) =>
+            message.error(err.message || "Error al actualizar usuario"),
+        },
       );
     } else {
       crearUsuario(
@@ -104,15 +109,20 @@ export const ModalUsuarioForm: React.FC<ModalUsuarioFormProps> = ({
             message.success("Empleado registrado correctamente");
             onClose();
           },
-          onError: (err) => message.error(err.message || "Error al crear usuario"),
-        }
+          onError: (err) =>
+            message.error(err.message || "Error al crear usuario"),
+        },
       );
     }
   };
 
   return (
     <DraggableModal
-      title={usuarioEditando ? `Editar Empleado: ${usuarioEditando.username}` : "Registrar Nuevo Empleado"}
+      title={
+        usuarioEditando
+          ? `Editar Empleado: ${usuarioEditando.username}`
+          : "Registrar Nuevo Empleado"
+      }
       open={open}
       onCancel={onClose}
       onOk={() => form.submit()}
@@ -121,64 +131,99 @@ export const ModalUsuarioForm: React.FC<ModalUsuarioFormProps> = ({
       cancelText="Cancelar"
       destroyOnClose
     >
-      <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="off">
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item
-            name="username"
-            label="Usuario de Acceso"
-            rules={[
-              { required: true, message: "Escribe un nombre de usuario" },
-              { pattern: /^[\w.@+-]+$/, message: "Sin espacios ni caracteres especiales" },
-            ]}
-            style={{ flex: 1 }}
-          >
-            <Input disabled={Boolean(usuarioEditando)} placeholder="Ej. kevin_garcia" />
-          </Form.Item>
-
-          <Form.Item
-            name="numero_empleado"
-            label="No. Empleado"
-            rules={[{ required: true, message: "Requerido" }]}
-            style={{ flex: 1 }}
-          >
-            <Input placeholder="Ej. EMP-042" />
-          </Form.Item>
-        </Space>
-
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item name="first_name" label="Nombre(s)" style={{ flex: 1 }}>
-            <Input placeholder="Kevin" />
-          </Form.Item>
-          <Form.Item name="last_name" label="Apellidos" style={{ flex: 1 }}>
-            <Input placeholder="García Robles" />
-          </Form.Item>
-        </Space>
-
-        <Space style={{ display: "flex" }} size="middle">
-          <Form.Item name="rol" label="Rol en el Sistema" rules={[{ required: true }]} style={{ flex: 1 }}>
-            <Select
-              options={[
-                { value: "TRABAJADOR", label: "Trabajador (Campo)" },
-                { value: "ALMACENISTA", label: "Almacenista (Campo)" },
-                { value: "ADMINISTRADOR", label: "Administrador (Oficina)" },
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleFinish}
+        autoComplete="off"
+      >
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="username"
+              label="Usuario de Acceso"
+              rules={[
+                { required: true, message: "Escribe un nombre de usuario" },
+                {
+                  pattern: /^[\w.@+-]+$/,
+                  message: "Sin espacios ni caracteres especiales",
+                },
               ]}
-            />
-          </Form.Item>
+            >
+              <Input
+                disabled={Boolean(usuarioEditando)}
+                placeholder="Ej. kevin_garcia"
+              />
+            </Form.Item>
+          </Col>
 
-          <Form.Item
-            name="telefono"
-            label="Teléfono (10 dígitos)"
-            rules={[{ pattern: /^(\d{3}-\d{3}-\d{4})?$/, message: "Formato: 443-123-4567" }]}
-            style={{ flex: 1 }}
-          >
-            <Input
-              addonBefore="+52"
-              placeholder="443-170-6207"
-              maxLength={12}
-              onChange={(e) => form.setFieldValue("telefono", formatearTelefonoInput(e.target.value))}
-            />
-          </Form.Item>
-        </Space>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="numero_empleado"
+              label="No. Empleado"
+              rules={[{ required: true, message: "Requerido" }]}
+            >
+              <Input placeholder="Ej. EMP-042" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item name="first_name" label="Nombre(s)">
+              <Input placeholder="Kevin" />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} sm={12}>
+            <Form.Item name="last_name" label="Apellidos">
+              <Input placeholder="García Robles" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="rol"
+              label="Rol en el Sistema"
+              rules={[{ required: true }]}
+            >
+              <Select
+                options={[
+                  { value: "TRABAJADOR", label: "Trabajador (Campo)" },
+                  { value: "ALMACENISTA", label: "Almacenista (Campo)" },
+                  { value: "ADMINISTRADOR", label: "Administrador (Oficina)" },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="telefono"
+              label="Teléfono (10 dígitos)"
+              rules={[
+                {
+                  pattern: /^(\d{3}-\d{3}-\d{4})?$/,
+                  message: "Formato: 443-123-4567",
+                },
+              ]}
+            >
+              <Input
+                addonBefore="+52"
+                placeholder="443-170-6207"
+                maxLength={12}
+                onChange={(e) =>
+                  form.setFieldValue(
+                    "telefono",
+                    formatearTelefonoInput(e.target.value),
+                  )
+                }
+              />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <Form.Item name="email" label="Correo Electrónico (Opcional)">
           <Input type="email" placeholder="empleado@empresa.com" />
@@ -186,7 +231,11 @@ export const ModalUsuarioForm: React.FC<ModalUsuarioFormProps> = ({
 
         <Form.Item
           name="password"
-          label={usuarioEditando ? "Nueva Contraseña (opcional)" : "Contraseña Inicial (mín. 8 caracteres)"}
+          label={
+            usuarioEditando
+              ? "Nueva Contraseña (opcional)"
+              : "Contraseña Inicial (mín. 8 caracteres)"
+          }
           rules={
             usuarioEditando
               ? [{ min: 8, message: "Mínimo 8 caracteres" }]

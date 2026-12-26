@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
-import { Form, InputNumber, Select, DatePicker, App } from "antd";
-import type { Dayjs } from "dayjs";
+import { Form, InputNumber, Select, DatePicker, Row, Col, App } from "antd";
+import dayjs, { type Dayjs } from "dayjs";
 import { useCustomMutation, useInvalidate } from "@refinedev/core";
 import { DraggableModal } from "../../../components/DraggableModal";
 import type { Insumo } from "../../../types/models";
@@ -18,6 +18,11 @@ interface EntradaCompraFormValues {
   precio_ultima_compra?: number;
   fecha_ultima_compra?: Dayjs;
 }
+
+const obtenerPrecioSugerido = (insumo: Insumo): number => {
+  const ultimoPrecio = Number(insumo.precio_ultima_compra);
+  return ultimoPrecio > 0 ? ultimoPrecio : Number(insumo.precio_referencia);
+};
 
 export const ModalEntradaCompra: React.FC<ModalEntradaCompraProps> = ({
   open,
@@ -38,17 +43,21 @@ export const ModalEntradaCompra: React.FC<ModalEntradaCompraProps> = ({
       form.setFieldsValue({
         insumo_id: insumoPreseleccionado.id,
         cantidad_sumar: 1,
-        precio_ultima_compra: Number(insumoPreseleccionado.precio_referencia),
+        precio_ultima_compra: obtenerPrecioSugerido(insumoPreseleccionado),
+        fecha_ultima_compra: dayjs(),
       });
     } else {
-      form.setFieldsValue({ cantidad_sumar: 1 });
+      form.setFieldsValue({
+        cantidad_sumar: 1,
+        fecha_ultima_compra: dayjs(),
+      });
     }
   }, [open, insumoPreseleccionado, form]);
 
   const alElegirConsumible = (insumoId: number) => {
     const encontrado = consumibles.find((c) => c.id === insumoId);
     if (encontrado) {
-      form.setFieldValue("precio_ultima_compra", Number(encontrado.precio_referencia));
+      form.setFieldValue("precio_ultima_compra", obtenerPrecioSugerido(encontrado));
     }
   };
 
@@ -94,11 +103,11 @@ export const ModalEntradaCompra: React.FC<ModalEntradaCompraProps> = ({
         <Form.Item
           name="insumo_id"
           label="Consumible del Catálogo"
-          rules={[{ required: true, message: "Selecciona un consumible" }]}
+          rules={[{ required: true, message: "Selecciona un insumo" }]}
         >
           <Select
             showSearch
-            placeholder="Selecciona el material..."
+            placeholder="Selecciona un insumo..."
             optionFilterProp="label"
             onChange={alElegirConsumible}
             options={consumibles.map((c) => ({
@@ -108,17 +117,23 @@ export const ModalEntradaCompra: React.FC<ModalEntradaCompraProps> = ({
           />
         </Form.Item>
 
-        <Form.Item
-          name="cantidad_sumar"
-          label="Cantidad que ingresa al almacén"
-          rules={[{ required: true, message: "Indica la cantidad" }]}
-        >
-          <InputNumber min={1} style={{ width: "100%" }} />
-        </Form.Item>
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="cantidad_sumar"
+              label="Cantidad que ingresa"
+              rules={[{ required: true, message: "Indica la cantidad" }]}
+            >
+              <InputNumber min={1} style={{ width: "100%" }} />
+            </Form.Item>
+          </Col>
 
-        <Form.Item name="precio_ultima_compra" label="Precio Unitario de Compra (MXN)">
-          <InputNumber min={0} step={5} style={{ width: "100%" }} prefix="$" />
-        </Form.Item>
+          <Col xs={24} sm={12}>
+            <Form.Item name="precio_ultima_compra" label="Precio Unitario (MXN)">
+              <InputNumber min={0} step={5} style={{ width: "100%" }} prefix="$" />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <Form.Item name="fecha_ultima_compra" label="Fecha de Compra">
           <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
